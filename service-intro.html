@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkbit — Feedback in, checklist out</title>
+<meta name="description" content="Checkbit: a personal checklist built from the Slack feedback sent to you.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M11 0 H22.14 Q24 0 25.32 1.32 L32.68 8.68 Q34 10 34 11.86 V23 A11 11 0 0 1 23 34 H11 A11 11 0 0 1 0 23 V11 A11 11 0 0 1 11 0 Z' fill='%231d7656'/%3E%3Cpath d='M11 0 H21.2 Q24.5 0 24.5 3.3 V6.5 Q24.5 9.5 27.5 9.5 H30.7 Q34 9.5 34 12.8 V23 A11 11 0 0 1 23 34 H11 A11 11 0 0 1 0 23 V11 A11 11 0 0 1 11 0 Z' fill='%232fbf8a'/%3E%3Cpath d='M11.75 17 L15.5 20.75 L22.25 13.25' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --accent:#2fbf8a; --accent-2:#e7f8f0; --accent-3:#a6e3c9; --accent-ink:#13805a;
+  --ink:#0a0a0b; --text:#3f3f46; --muted:#71717a; --line:#ececee; --soft:#f6f6f7; --white:#fff;
+  --done:#16a34a; --prog:#d97706; --todo:#64748b; --danger:#dc2626; --slack:#611f69;
+  --radius:18px; --shadow:0 1px 2px rgba(10,10,11,.04),0 8px 24px rgba(10,10,11,.06);
+  --shadow-lg:0 24px 60px rgba(10,40,30,.13),0 4px 12px rgba(10,10,11,.06);
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","Apple SD Gothic Neo","Malgun Gothic",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;overflow-x:hidden;overflow-x:clip}
+body{margin:0;background:var(--white);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+img,svg{display:block}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+section{position:relative}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.kicker::before{content:'';width:18px;height:2px;border-radius:2px;background:currentColor}
+html[lang=ko] h1,html[lang=ko] h2,html[lang=ko] h3,html[lang=ko] p,html[lang=ko] li{word-break:keep-all}
+h1,h2,h3{color:var(--ink);margin:0;letter-spacing:-.025em;line-height:1.12}
+h2{font-size:clamp(30px,4vw,46px);margin-top:14px}
+h3{font-size:20px;letter-spacing:-.01em;line-height:1.3}
+.lead{font-size:clamp(16px,1.6vw,19px);color:var(--muted);max-width:640px;margin:18px 0 0}
+.center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}
+.sec{padding:120px 0}
+.sec.alt{background:linear-gradient(180deg,var(--soft),#fff)}
+
+/* ---------- Scroll reveal ---------- */
+.rv{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.rv.from-l{transform:translateX(-24px)}.rv.from-r{transform:translateX(24px)}.rv.zoom{transform:scale(.94)}
+.rv.in{opacity:1;transform:none}
+.d1{transition-delay:.08s}.d2{transition-delay:.16s}.d3{transition-delay:.24s}.d4{transition-delay:.32s}.d5{transition-delay:.4s}.d6{transition-delay:.48s}
+
+/* ---------- Top bar ---------- */
+.progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),#8fe3c2);z-index:60}
+.nav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.78);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid transparent;transition:border-color .3s,box-shadow .3s}
+.nav.scrolled{border-color:var(--line);box-shadow:0 4px 18px rgba(15,23,42,.04)}
+.nav .wrap{display:flex;align-items:center;gap:22px;height:66px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--ink);letter-spacing:-.02em}
+.logo .lgo{width:32px;height:32px;flex:none;filter:drop-shadow(0 6px 10px rgba(31,150,107,.3))}
+.lgo .o{fill:color-mix(in srgb,var(--accent) 62%,#000)}.lgo .b{fill:var(--accent)}
+.nav-links{display:flex;gap:4px;margin-left:12px}
+.nav-links a{font-size:14.5px;font-weight:600;color:var(--muted);padding:8px 12px;border-radius:10px;transition:.2s}
+.nav-links a:hover,.nav-links a.on{color:var(--ink);background:var(--soft)}
+.nav .grow{flex:1}
+.lang{display:flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px}
+.lang button{border:0;background:none;border-radius:9px;padding:6px 10px;font-size:13px;font-weight:700;color:var(--muted)}
+.lang button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:12px;padding:12px 20px;font-weight:700;font-size:15px;border:1px solid transparent;transition:transform .15s,box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-1px)}
+.btn.pri{background:var(--accent);color:#fff;box-shadow:0 10px 24px rgba(31,150,107,.32)}
+.btn.pri:hover{box-shadow:0 14px 30px rgba(31,150,107,.4)}
+.btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn.sm{padding:9px 14px;font-size:14px;border-radius:10px}
+
+/* ---------- Hero ---------- */
+.hero{padding:84px 0 120px;overflow:hidden}
+.hero::before{content:'';position:absolute;inset:-30% -10% auto;height:760px;background:radial-gradient(closest-side,rgba(47,191,138,.14),transparent 70%),radial-gradient(closest-side at 80% 30%,rgba(56,189,248,.08),transparent 70%);pointer-events:none}
+.hero-grid{display:grid;grid-template-columns:1.02fr 1fr;gap:56px;align-items:center;position:relative}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 8px;font-size:13.5px;font-weight:600;color:var(--text);box-shadow:var(--shadow)}
+.eyebrow b{background:var(--accent-2);color:var(--accent-ink);border-radius:999px;padding:2px 9px;font-size:12px}
+.hero h1{font-size:clamp(42px,6.2vw,78px);margin-top:22px;line-height:1.02;letter-spacing:-.045em}
+.hero h1 span{background:linear-gradient(100deg,var(--accent-ink),var(--accent) 75%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lead{font-size:clamp(17px,1.7vw,20px);max-width:560px}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:32px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:30px}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600;color:var(--text);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+.chip svg{color:var(--accent)}
+.note-sm{font-size:13.5px;color:var(--muted);margin-top:18px}
+
+/* hero visual: Slack message → Bit → card */
+.hero-vis{position:relative;height:560px}
+.glass{position:absolute;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow-lg)}
+.slackmsg{left:0;top:0;width:300px;padding:16px 18px}
+.sm-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sm-av{width:34px;height:34px;border-radius:9px;background:#e8a33d;color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}
+.sm-name{font-weight:800;color:var(--ink);font-size:14.5px}.sm-time{font-size:12px;color:var(--muted);font-weight:500;margin-left:6px}
+.sm-ch{font-size:11.5px;color:var(--slack);font-weight:700;background:#f6eef7;border-radius:6px;padding:2px 7px}
+.sm-text{font-size:14px;color:var(--ink)}
+.sm-text .men{color:#1d4ed8;background:#e8f0ff;border-radius:4px;padding:0 3px;font-weight:600}
+.sm-text ul{margin:6px 0 0;padding-left:18px}.sm-text li{margin:2px 0}
+.hero-card{right:0;top:236px;width:318px;padding:16px}
+.arrow-path{position:absolute;left:150px;top:150px;width:240px;height:110px}
+.arrow-path path{stroke:var(--accent);stroke-width:2.5;fill:none;stroke-dasharray:6 7;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-26}}
+.hero-tic{position:absolute;left:34px;top:240px;z-index:2}.hero-tic .bit{transform:scale(.95)}
+.toast-n{left:56px;bottom:0;display:flex;gap:12px;align-items:center;padding:12px 16px;width:300px}
+.toast-n .ic{width:36px;height:36px;border-radius:10px;background:var(--accent);display:grid;place-items:center;flex:none}
+.toast-n b{display:block;color:var(--ink);font-size:14px}.toast-n span{font-size:13px;color:var(--muted)}
+/* hero loop states */
+.hero-vis .step{opacity:0;transform:translateY(14px);transition:opacity .6s,transform .6s}
+.hero-vis.s1 .st1,.hero-vis.s2 .st1,.hero-vis.s2 .st2,.hero-vis.s3 .st1,.hero-vis.s3 .st2,.hero-vis.s3 .st3{opacity:1;transform:none}
+.hero-card .ck-item{opacity:0;transform:translateX(10px);transition:opacity .4s,transform .4s}
+.hero-vis.s3 .hero-card .ck-item{opacity:1;transform:none}
+.hero-vis.s3 .hero-card .ck-item:nth-child(2){transition-delay:.25s}
+.hero-vis.s3 .hero-card .ck-item:nth-child(3){transition-delay:.5s}
+
+/* ---------- App-like mockup pieces (mirror Checkbit UI) ---------- */
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.tag.high{background:#fee2e2;color:#b91c1c}.tag.medium{background:#fef3c7;color:#92400e}.tag.low{background:#e0f2fe;color:#075985}
+.tag.slack{background:#f3e8f5;color:var(--slack)}.tag.new{background:var(--accent);color:#fff}
+.card{background:#fff;border:0;border-radius:14px;padding:13px;box-shadow:0 1px 2px rgba(10,10,11,.05),0 6px 16px rgba(10,10,11,.05);display:flex;flex-direction:column;gap:8px;transition:transform .35s,box-shadow .35s}
+.card.is-new{box-shadow:0 0 0 2px var(--accent),0 8px 20px color-mix(in srgb,var(--accent) 20%,transparent)}
+.card.is-done h4{text-decoration:line-through;color:var(--muted)}
+.card h4::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#a1a1aa}
+.card.p-high h4::before{background:#ef4444}.card.p-medium h4::before{background:#f59e0b}.card.p-low h4::before{background:#38bdf8}
+.card .tags{display:flex;gap:6px;flex-wrap:wrap}
+.card h4{margin:0;font-size:14px;color:var(--ink);line-height:1.35}
+.ck-prog{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);font-weight:700}
+.ck-prog .bar{flex:1;height:5px;background:#eef0f4;border-radius:99px;overflow:hidden}
+.ck-prog .bar span{display:block;height:100%;background:var(--done);border-radius:99px;transition:width .4s}
+.ck-item{display:flex;gap:7px;align-items:flex-start;font-size:12.8px;line-height:1.4;color:var(--text)}
+.ck-item input{accent-color:var(--done);margin:2px 0 0;flex:none;cursor:pointer}
+.ck-item.done span{text-decoration:line-through;color:var(--muted)}
+.foot{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:800;flex:none}
+.due{margin-left:auto;font-weight:700;color:#c2410c;background:#fff7ed;border-radius:6px;padding:1px 6px}
+
+/* window frame */
+.win{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-lg);overflow:hidden}
+.win-bar{height:38px;display:flex;align-items:center;gap:7px;padding:0 14px;border-bottom:1px solid var(--line);background:#fbfbfd}
+.win-bar i{width:11px;height:11px;border-radius:50%;background:#e5e7eb}.win-bar i:nth-child(1){background:#ff5f57}.win-bar i:nth-child(2){background:#febc2e}.win-bar i:nth-child(3){background:#28c840}
+.win-bar span{margin-left:12px;font-size:12px;color:var(--muted);font-weight:600}
+.app{display:flex;flex-direction:column;min-height:380px;background:#f6f6f7}
+.a-hdr{display:flex;align-items:center;gap:8px;padding:12px 14px 6px}
+.a-brand{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13.5px;color:var(--ink);letter-spacing:-.02em;margin-right:4px}
+.a-brand .lgo{width:22px;height:22px}
+.a-search{flex:0 1 180px;min-width:0;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.a-hdr .sp,.a-pills .sp{flex:1}
+.a-slack{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:11px;font-weight:700;color:var(--ink);white-space:nowrap}
+.a-slack i{width:7px;height:7px;border-radius:50%;background:#22c55e}
+.a-slack small{font-weight:500;color:var(--muted);font-size:10.5px}
+.a-pills{display:flex;align-items:center;gap:6px;padding:6px 14px 10px;flex-wrap:wrap}
+.pl{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:var(--text);white-space:nowrap}
+.pl em{font-style:normal;font-size:10px;color:var(--muted)}
+.pl em.red{background:var(--danger);color:#fff;border-radius:99px;padding:0 5px;font-weight:800}
+.pl i{width:7px;height:7px;border-radius:50%;flex:none}
+.pl.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pl.on i{background:#fff!important}.pl.on em{color:#fff;opacity:.85}
+.pl.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.pl-sep{width:1px;height:16px;background:var(--line)}
+.main{padding:2px 14px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.main-top{display:flex;align-items:center;gap:8px}
+.main-top b{font-size:16px;color:var(--ink);display:flex;align-items:center;gap:7px;letter-spacing:-.02em}
+.main-top b i{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.main-top .sp{flex:1}
+.mbtn{font-size:11px;font-weight:700;border-radius:999px;padding:5px 10px;background:#fff;border:1px solid var(--line);color:var(--ink)}
+.mbtn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.mbtn.sl{background:var(--slack);border-color:var(--slack);color:#fff}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.col{background:transparent;border-radius:14px;padding:4px 2px;display:flex;flex-direction:column;gap:10px;min-height:120px;transition:background .3s}
+.col.flash{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.col-h{display:flex;align-items:center;gap:7px;font-weight:800;font-size:12.5px;color:var(--ink);padding:0 4px}
+.col-h i{width:8px;height:8px;border-radius:50%}
+.col-h em{font-style:normal;background:#e9e9eb;color:var(--muted);border-radius:99px;padding:0 7px;font-size:11px}
+
+/* ---------- Problem ---------- */
+.prob-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:56px}
+.pcard{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:26px 22px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.pcard .ico{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:#fff1f2;color:#e11d48;margin-bottom:18px}
+.pcard p{margin:10px 0 0;font-size:14.5px;color:var(--muted)}
+.scatter{margin-top:56px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.bubble-s{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:13px;box-shadow:var(--shadow);display:flex;gap:10px;align-items:flex-start}
+.bubble-s .where{font-size:11px;font-weight:700;color:var(--slack);background:#f6eef7;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.bubble-s .who{font-weight:700;color:var(--ink)}
+.float-a{animation:floaty 6s ease-in-out infinite}.float-b{animation:floaty 7s ease-in-out -2s infinite}.float-c{animation:floaty 8s ease-in-out -4s infinite}
+@keyframes floaty{0%,100%{transform:translateY(0) rotate(-.4deg)}50%{transform:translateY(-8px) rotate(.4deg)}}
+
+/* ---------- Flow ---------- */
+.flow{display:grid;grid-template-columns:1fr 64px 1.15fr 64px 1fr;align-items:stretch;margin-top:60px}
+.fnode{border-radius:22px;padding:26px 24px;border:1px solid var(--line);background:#fff;box-shadow:var(--shadow)}
+.fnode .fh{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink);font-size:17px}
+.fnode .fh i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center}
+.fnode ul{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-direction:column;gap:9px}
+.fnode li{display:flex;align-items:center;gap:10px;font-size:14.5px;background:var(--soft);border-radius:11px;padding:10px 12px;opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
+.flow.in .fnode li{opacity:1;transform:none}
+.fnode.p .fh i{background:#fff1f2;color:#e11d48}.fnode.p li::before{content:'';width:7px;height:7px;border-radius:50%;background:#fb7185;flex:none}
+.fnode.s{background:linear-gradient(160deg,var(--accent),var(--accent-ink));border:0;color:#fff;box-shadow:0 24px 50px rgba(31,150,107,.3)}
+.fnode.s .fh{color:#fff}.fnode.s .fh i{background:rgba(255,255,255,.16);color:#fff}
+.fnode.s li{background:rgba(255,255,255,.12);color:#fff}.fnode.s li::before{content:'✓';font-weight:900;font-size:12px;width:18px;height:18px;border-radius:50%;background:#fff;color:var(--accent);display:grid;place-items:center;flex:none}
+.fnode.b .fh i{background:#ecfdf5;color:var(--done)}.fnode.b li::before{content:'';width:7px;height:7px;border-radius:50%;background:#34d399;flex:none}
+.flow.in li:nth-child(2){transition-delay:.12s}.flow.in li:nth-child(3){transition-delay:.24s}.flow.in li:nth-child(4){transition-delay:.36s}
+.flow.in .s li{transition-delay:calc(.5s + var(--i,0)*.12s)}.flow.in .b li{transition-delay:calc(1s + var(--i,0)*.12s)}
+.fconn{display:flex;align-items:center;justify-content:center}
+.fconn svg{width:64px;height:24px;overflow:visible}
+.fconn path{stroke:var(--accent-3);stroke-width:2.5;fill:none;stroke-dasharray:80;stroke-dashoffset:80;transition:stroke-dashoffset .9s ease .3s}
+.fconn .head{fill:var(--accent);opacity:0;transition:opacity .3s ease 1s}
+.flow.in .fconn path{stroke-dashoffset:0}.flow.in .fconn .head{opacity:1}
+.flow.in .fconn.c2 path{transition-delay:.8s}.flow.in .fconn.c2 .head{transition-delay:1.5s}
+
+/* ---------- Features ---------- */
+.day{padding:16px 20px 20px;display:flex;flex-direction:column;gap:14px}
+.day-r{display:grid;grid-template-columns:78px 1fr;gap:14px;align-items:start}
+.day-r time{display:flex;justify-content:center;gap:3px;flex-wrap:wrap;font-weight:800;font-size:12.5px;color:var(--accent-ink);background:var(--accent-2);border-radius:9px;padding:5px 4px;text-align:center}
+.day-r b{display:block;font-size:14.5px;color:var(--text)}
+.day-r p{margin:3px 0 0;font-size:13px;color:var(--muted);line-height:1.45}
+.day-key{display:inline-block;border:1px solid var(--accent-3);border-bottom-width:2px;border-radius:5px;padding:0 4px;font-size:10.5px;background:#fff;line-height:1.5}
+.sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:48px;align-items:start}
+.sum-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:26px 26px 14px;box-shadow:var(--shadow)}
+.sum-card h3{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:19px}
+.sum-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none}
+.sum-ico.solve{background:var(--accent-2);color:var(--accent-ink)}.sum-ico.use{background:#eef2ff;color:#4f46e5}
+.sum-row{display:grid;grid-template-columns:1fr 16px 1.2fr;gap:12px;align-items:start;padding:13px 0;border-top:1px dashed var(--line)}
+.sum-row .p{font-size:14px;color:var(--muted);text-decoration:line-through;text-decoration-color:rgba(220,38,38,.45)}
+.sum-row .arr{color:var(--accent);font-weight:800;line-height:1.4}
+.sum-row .s{font-size:14.5px;font-weight:600;color:var(--text)}
+.sum-steps{list-style:none;counter-reset:st;padding:0;margin:0}
+.sum-steps li{counter-increment:st;position:relative;padding:13px 0 13px 42px;border-top:1px dashed var(--line)}
+.sum-steps li::before{content:counter(st);position:absolute;left:0;top:13px;width:28px;height:28px;border-radius:9px;background:var(--accent);color:#fff;font-weight:800;font-size:13px;display:grid;place-items:center}
+.sum-steps b{display:block;font-size:15px;color:var(--text)}
+.sum-steps span{display:block;margin-top:3px;font-size:14px;color:var(--muted);line-height:1.5}
+.sum-steps code{font-size:12.5px;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:0 5px;color:var(--text)}
+@media (max-width:1020px){.sum-grid{grid-template-columns:1fr}}
+@media (max-width:640px){.sum-row{grid-template-columns:1fr;gap:4px}.sum-row .arr{display:none}.sum-card{padding:22px 18px 10px}}
+.feat{display:grid;grid-template-columns:1fr 1.12fr;gap:64px;align-items:center;padding:70px 0}
+.feat.rev{grid-template-columns:1.12fr 1fr}.feat.rev .ftext{order:2}
+.feat.rev.wide{grid-template-columns:1.55fr .85fr;gap:48px}
+.ftag{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:var(--accent-ink);background:var(--accent-2);border-radius:999px;padding:5px 12px 5px 6px}
+.ftag i{width:22px;height:22px;border-radius:7px;background:var(--accent);color:#fff;display:grid;place-items:center}
+.ftext h3{font-size:clamp(26px,3vw,36px);margin-top:16px;line-height:1.15;letter-spacing:-.025em}
+.ftext p{font-size:16.5px;color:var(--muted);margin:16px 0 0}
+.ticks{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-direction:column;gap:11px}
+.ticks li{display:flex;gap:11px;align-items:flex-start;font-size:15px;color:var(--text)}
+.ticks li::before{content:'';flex:none;width:20px;height:20px;margin-top:2px;border-radius:7px;background:var(--accent-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' stroke='%2313805a' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
+.hint{display:inline-flex;align-items:center;gap:7px;margin-top:22px;font-size:13.5px;font-weight:700;color:var(--accent);background:#fff;border:1px dashed var(--accent-3);border-radius:10px;padding:7px 12px}
+.fvis{position:relative}
+
+/* feature 1: slack settings mock */
+.setup{padding:18px;display:flex;flex-direction:column;gap:12px}
+.stp{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;color:var(--ink)}
+.stp i{width:21px;height:21px;border-radius:50%;background:var(--slack);color:#fff;display:grid;place-items:center;font-size:11px;font-style:normal}
+.tok{display:flex;gap:8px}.tok span{flex:1;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px;color:var(--muted);font-family:ui-monospace,Menlo,monospace}
+.grp{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.grp div{display:flex;align-items:center;gap:9px;padding:8px 11px;font-size:12.8px;border-bottom:1px solid var(--line)}
+.grp div:last-child{border:0}.grp div.on{background:#faf5fb}
+.grp em{margin-left:auto;font-style:normal;font-size:11px;color:var(--muted)}
+.grp input{accent-color:var(--slack)}
+.chk{display:flex;align-items:center;gap:8px;font-size:12.8px}
+.chk input{accent-color:var(--accent)}
+.pill-row{display:flex;flex-wrap:wrap;gap:6px}
+.pill-row span{font-size:11.5px;font-weight:700;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--text)}
+.convert{position:absolute;right:-18px;bottom:-34px;width:270px;padding:14px}
+
+/* feature 2: interactive board */
+.demo-board .cols{min-height:300px}
+.demo-board .card{cursor:default}
+.card.pop{animation:pop .55s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.85);opacity:.3}100%{transform:none;opacity:1}}
+.reset{margin-left:auto}
+.hero-card .ck-item,.convert .ck-item,.setup .grp input,.setup .chk{pointer-events:none;cursor:default}
+/* dark preview of the board (theme demo) */
+.demo-board.dark .app{background:#0e0e10}
+.demo-board.dark .a-brand,.demo-board.dark .main-top b,.demo-board.dark .col-h{color:#ececee}
+.demo-board.dark .a-search,.demo-board.dark .a-slack,.demo-board.dark .pl,.demo-board.dark .mbtn{background:#18181b;border-color:#2a2a2f;color:#d4d4d8}
+.demo-board.dark .a-slack{color:#ececee}
+.demo-board.dark .pl.on,.demo-board.dark .pl.pri,.demo-board.dark .mbtn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.demo-board.dark .mbtn.sl{background:var(--slack);border-color:var(--slack);color:#fff}
+.demo-board.dark .pl-sep{background:#2a2a2f}
+.demo-board.dark .col-h em{background:#202024;color:#a1a1aa}
+.demo-board.dark .card{background:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.demo-board.dark .card.is-new{box-shadow:0 0 0 2px var(--accent)}
+.demo-board.dark .card h4{color:#ececee}
+.demo-board.dark .ck-item{color:#d4d4d8}.demo-board.dark .ck-prog .bar{background:#26262b}
+.demo-board.dark .win-bar{background:#141416;border-color:#2a2a2f}.demo-board.dark{border-color:#2a2a2f}
+.demo-board.dark .due{background:rgba(251,146,60,.15);color:#fdba74}
+
+/* feature 3: Bit */
+.tic-stage{height:440px;border-radius:24px;background:radial-gradient(circle at 50% 70%,var(--accent-2),#fff 70%);border:1px solid var(--line);position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.tic-stage .bit{position:absolute;left:50%;bottom:70px;transform:translateX(-50%) scale(1.75);transform-origin:bottom center;cursor:pointer}
+.tic-bub{position:absolute;z-index:2;left:50%;top:34px;transform:translateX(-50%);width:min(340px,86%);background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow-lg);font-size:14.5px;color:var(--ink);transition:opacity .25s,transform .25s}
+.tic-bub.swap{opacity:0;transform:translateX(-50%) translateY(6px)}
+.tic-bub small{display:block;font-weight:800;color:var(--accent);font-size:12px;margin-bottom:3px}
+.tic-bub .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.tic-bub .acts span{font-size:12px;font-weight:700;border-radius:99px;padding:4px 10px;border:1px solid var(--line);background:var(--soft)}
+.tic-bub .acts span.p{background:var(--accent);border-color:var(--accent);color:#fff}
+.tic-bub::after{content:'';position:absolute;left:50%;bottom:-7px;width:12px;height:12px;margin-left:-6px;background:#fff;border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg)}
+.mood-tabs{position:absolute;z-index:2;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;padding:0 12px}
+.mood-tabs button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;color:var(--text)}
+.mood-tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* Bit — the mascot drawn exactly like the app (mint pixel checkbox with a folded corner) */
+.bit{--b-o:color-mix(in srgb,var(--accent) 72%,#000);--b-f:color-mix(in srgb,var(--accent) 56%,#000);width:88px;height:124px;position:relative}
+.bit .fl{position:absolute;left:0;bottom:14px;width:88px;height:108px;animation:bob 3.2s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.bit .bsvg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 8px 10px color-mix(in srgb,var(--accent) 30%,rgba(0,0,0,.18)))}
+.bit .sh{position:absolute;left:50%;bottom:0;width:58px;height:11px;margin-left:-29px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.22),transparent);animation:shd 3.2s ease-in-out infinite}
+@keyframes shd{0%,100%{transform:scale(1)}50%{transform:scale(.8);opacity:.65}}
+.bit .o{fill:var(--b-o)}.bit .in{fill:var(--accent)}.bit .fd{fill:var(--b-f)}
+.bit .hl{fill:#fff;fill-opacity:.28}.bit .sd{fill:#000;fill-opacity:.08}
+.bit .vz{fill:#0c0c0e}.bit .vh{fill:#fff;fill-opacity:.12}
+.bit .eyes{fill:#fff;transition:transform .08s linear}
+.bit .eyes g{display:none}.bit .eyes .e-open{display:inline}
+.bit.cheer .eyes .e-open,.bit.worried .eyes .e-open{display:none}
+.bit.cheer .eyes .e-happy,.bit.worried .eyes .e-worried{display:inline}
+.bit.pet .eyes g,.bit.blink .eyes g{display:none!important}.bit.pet .eyes .e-line,.bit.blink .eyes .e-line{display:inline!important}
+.bit .chk{fill:#0a0a0b;transition:transform .25s}
+.bit.cheer .chk{animation:chk .5s steps(2) infinite alternate}
+.bit.worried .chk{transform:translateY(-4px)}
+@keyframes chk{to{transform:translateY(-5px)}}
+.bit .badge{position:absolute;top:22px;right:-14px;min-width:24px;height:22px;padding:0 6px;border-radius:11px;background:var(--slack);color:#fff;font:700 12px/22px system-ui,sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+
+/* feature 4: report mock */
+.report{padding:0}
+.rep-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.rep-h b{color:var(--ink);font-size:14.5px;flex:1}
+.rep-h .date{font-size:12px;border:1px solid var(--line);border-radius:7px;padding:3px 8px;color:var(--muted)}
+.rep-b{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.rep-s{font-size:12px;color:var(--muted)}.rep-s b{color:var(--done)}
+.rep-f label{display:block;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:5px}
+.rep-f div{border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.8px;color:var(--ink);line-height:1.55;background:#fff}
+.rep-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rep-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.clock{position:absolute;left:-22px;bottom:-34px;display:flex;align-items:center;gap:10px;padding:12px 16px}
+.clock .t{font-size:26px;font-weight:800;color:var(--ink);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.clock .t small{font-size:12px;color:var(--muted);font-weight:600;display:block;letter-spacing:0}
+.ring{width:38px;height:38px;border-radius:12px;background:var(--accent);display:grid;place-items:center;animation:ring 2.6s ease-in-out infinite}
+@keyframes ring{0%,80%,100%{transform:rotate(0)}84%{transform:rotate(-14deg)}88%{transform:rotate(12deg)}92%{transform:rotate(-8deg)}96%{transform:rotate(5deg)}}
+
+/* more features grid */
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:56px}
+.mcard{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);transition:transform .25s,box-shadow .25s,border-color .25s}
+.mcard:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg);border-color:var(--accent-3)}
+.mcard .ico{width:46px;height:46px;border-radius:13px;background:var(--accent-2);color:var(--accent);display:grid;place-items:center;margin-bottom:16px}
+.mcard p{margin:8px 0 0;font-size:14.5px;color:var(--muted)}
+.swatches{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap}
+.swatches button{width:24px;height:24px;border-radius:50%;border:0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6);transition:transform .2s}
+.swatches button:hover{transform:scale(1.15)}
+.swatches button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+.modes{display:inline-flex;margin-top:12px;background:var(--soft);border-radius:9px;padding:3px;border:1px solid var(--line)}
+.modes button{border:0;background:none;padding:4px 10px;border-radius:7px;font-size:12px;font-weight:700;color:var(--muted)}
+.modes button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.mini-prev{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px;background:#f6f6f7;transition:background .3s}
+.mini-prev .mp-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12px;color:var(--ink)}
+.mini-prev .mp-top b{flex:1}.mini-prev .mp-btn{width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800}
+.mini-prev .mp-card{background:#fff;box-shadow:0 0 0 2px var(--accent);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.mini-prev .mp-card h4{margin:0;font-size:12.5px;color:var(--ink)}
+.mini-prev.dark{background:#0e0e10;border-color:#2a2a2f}.mini-prev.dark .mp-top{color:#ececee}.mini-prev.dark .mp-card{background:#18181b;box-shadow:0 0 0 2px var(--accent)}
+.mini-prev.dark .mp-card h4{color:#ececee}.mini-prev.dark .ck-prog .bar{background:#26262b}.mini-prev.dark .tag.medium{background:rgba(251,191,36,.15);color:#fcd34d}
+.langs-demo{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.langs-demo span{font-size:13px;background:var(--soft);border-radius:8px;padding:5px 10px;color:var(--ink)}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:56px;counter-reset:s}
+.stepc{position:relative;padding:26px 22px;border-radius:var(--radius);background:#fff;border:1px solid var(--line);box-shadow:var(--shadow)}
+.stepc .n{width:38px;height:38px;border-radius:12px;background:var(--accent);color:#fff;font-weight:800;display:grid;place-items:center;margin-bottom:16px}
+.stepc p{margin:8px 0 0;font-size:14.5px;color:var(--muted)}
+.stepc:not(:last-child)::after{content:'';position:absolute;top:44px;right:-15px;width:12px;height:12px;border-top:2.5px solid var(--accent-3);border-right:2.5px solid var(--accent-3);transform:rotate(45deg)}
+
+/* benefits */
+.bgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:56px}
+.bcard{border-radius:var(--radius);padding:26px;background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);position:relative;overflow:hidden}
+.bcard::before{content:'';position:absolute;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,var(--done),#34d399);transform:scaleX(0);transform-origin:left;transition:transform .9s ease .3s}
+.bcard.in::before{transform:scaleX(1)}
+.bcard .ico{width:46px;height:46px;border-radius:13px;background:#ecfdf5;color:var(--done);display:grid;place-items:center;margin-bottom:16px}
+.bcard p{margin:8px 0 0;font-size:14.5px;color:var(--muted)}
+.disclaim{margin-top:26px;font-size:13.5px;color:var(--muted);display:flex;gap:8px;align-items:center;justify-content:center}
+
+/* limits */
+.lim-wrap{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;margin-top:56px;align-items:start}
+.lim-list{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.lim{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+.lim .h{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--ink);font-size:15px}
+.lim .h i{width:30px;height:30px;border-radius:9px;background:#fff7ed;color:#c2410c;display:grid;place-items:center;flex:none}
+.lim p{margin:8px 0 0;font-size:13.8px;color:var(--muted)}
+.res{background:var(--ink);color:#cbd5e1;border-radius:22px;padding:28px;position:sticky;top:90px}
+.res h3{color:#fff}
+.res .ri{padding:16px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.res .ri:last-child{border:0;padding-bottom:0}
+.res .ri b{display:flex;align-items:center;gap:9px;color:#fff;font-size:15px}
+.res .ri b i{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.1);display:grid;place-items:center;color:#8fe3c2}
+.res .ri p{margin:6px 0 0;font-size:13.8px}
+.scopes{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.scopes code{font-size:11.5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#d7f5e8;border-radius:6px;padding:2px 6px;font-family:ui-monospace,Menlo,monospace}
+
+/* final CTA */
+.cta{margin:0 28px 80px;border-radius:32px;padding:80px 28px;text-align:center;background:linear-gradient(135deg,var(--accent),var(--accent-ink));color:#fff;position:relative;overflow:hidden}
+.cta::before,.cta::after{content:'';position:absolute;border-radius:50%;background:rgba(255,255,255,.08)}
+.cta::before{width:420px;height:420px;left:-120px;top:-180px}.cta::after{width:320px;height:320px;right:-80px;bottom:-160px}
+.cta h2{color:#fff;margin:0}
+.cta p{margin:16px auto 0;max-width:560px;font-size:17px;opacity:.92}
+.cta .btn{margin-top:30px;background:#fff;color:var(--accent-ink);box-shadow:0 14px 34px rgba(0,0,0,.2)}
+.cta .bit{margin:0 auto 22px;transform:scale(1.2)}
+.cta .bit .chk{fill:#fff}
+footer{border-top:1px solid var(--line);padding:30px 0 40px;font-size:13.5px;color:var(--muted)}
+footer .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+footer .grow{flex:1}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1020px){
+  .hero-grid,.feat,.feat.rev,.feat.rev.wide,.lim-wrap{grid-template-columns:1fr}
+  .feat.rev .ftext{order:0}
+  .hero-vis{height:560px;max-width:560px}
+  .convert{right:0;bottom:-24px}
+  .prob-grid,.steps{grid-template-columns:repeat(2,1fr)}
+  .mgrid,.bgrid{grid-template-columns:repeat(2,1fr)}
+  .flow{grid-template-columns:1fr;gap:0}
+  .fconn{height:54px}.fconn svg{transform:rotate(90deg)}
+  .res{position:static}
+  .stepc:not(:last-child)::after{display:none}
+  .nav-links{display:none}
+}
+@media (max-width:640px){
+  .wrap{padding:0 18px}
+  .sec{padding:84px 0}
+  .prob-grid,.steps,.mgrid,.bgrid,.lim-list,.scatter{grid-template-columns:1fr}
+  .hero{padding-top:48px}
+  .hero-vis{height:620px}
+  .slackmsg{width:86%;top:0}
+  .hero-card{width:88%;top:300px}
+  .arrow-path{display:none}
+  .hero-tic{left:auto;right:4px;top:190px}.hero-tic .bit{transform:scale(.8);transform-origin:top right}
+  .tic-stage{height:500px}
+  .tic-stage .bit{bottom:96px;transform:translateX(-50%) scale(1.5)}
+  .tic-bub{top:22px;padding:12px 14px;font-size:14px}
+  .toast-n{left:0;width:92%;bottom:0}
+  .a-search,.a-slack small,.pl-sep,.a-pills .sp{display:none}
+  .cols{grid-template-columns:1fr}
+  .convert{position:relative;right:auto;bottom:auto;width:auto;margin-top:14px}
+  .clock{position:relative;left:auto;top:auto;margin-bottom:12px;display:inline-flex}
+  .rep-2{grid-template-columns:1fr}
+  .nav .btn{display:none}
+  .cta{margin:0 12px 60px;padding:60px 20px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rv{opacity:1;transform:none}
+  .hero-vis .step,.hero-card .ck-item,.fnode li{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+
+<!-- ============ NAV ============ -->
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="logo" href="#top"><svg class="lgo" viewBox="0 0 34 34" aria-hidden="true"><path class="o" d="M11 0 H22.14 Q24 0 25.32 1.32 L32.68 8.68 Q34 10 34 11.86 V23 A11 11 0 0 1 23 34 H11 A11 11 0 0 1 0 23 V11 A11 11 0 0 1 11 0 Z"/><path class="b" d="M11 0 H21.2 Q24.5 0 24.5 3.3 V6.5 Q24.5 9.5 27.5 9.5 H30.7 Q34 9.5 34 12.8 V23 A11 11 0 0 1 23 34 H11 A11 11 0 0 1 0 23 V11 A11 11 0 0 1 11 0 Z"/><path d="M11.75 17 L15.5 20.75 L22.25 13.25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Checkbit</a>
+    <nav class="nav-links">
+      <a href="#summary" data-i="nav.summary"></a>
+      <a href="#problem" data-i="nav.problem"></a>
+      <a href="#solution" data-i="nav.solution"></a>
+      <a href="#benefits" data-i="nav.benefits"></a>
+      <a href="#limits" data-i="nav.limits"></a>
+    </nav>
+    <div class="grow"></div>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-lang="vi" lang="vi" aria-label="Tiếng Việt" aria-pressed="false">VI</button><button data-lang="en" lang="en" aria-label="English" aria-pressed="false">EN</button><button data-lang="ko" lang="ko" aria-label="한국어" aria-pressed="false">KO</button>
+    </div>
+    <a class="btn pri sm" href="index.html" data-i="nav.cta"></a>
+  </div>
+</header>
+
+<!-- ============ HERO ============ -->
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="eyebrow rv"><b>Checkbit</b><span data-i="hero.eyebrow"></span></span>
+      <h1 class="rv d1" data-ih="hero.title"></h1>
+      <p class="lead rv d2" data-i="hero.sub"></p>
+      <div class="hero-cta rv d3">
+        <a class="btn pri" href="index.html"><span data-i="nav.cta"></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn ghost" href="#flow" data-i="hero.cta2"></a>
+      </div>
+      <div class="chips rv d4">
+        <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-i="chip.1"></span></span>
+        <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg><span data-i="chip.2"></span></span>
+        <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-i="chip.3"></span></span>
+        <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="6" width="16" height="13" rx="4"/><path d="M9 12h.01M15 12h.01M12 2v4"/></svg><span data-i="chip.4"></span></span>
+        <span class="chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span data-i="chip.5"></span></span>
+      </div>
+      <p class="note-sm rv d5" data-i="hero.note"></p>
+    </div>
+
+    <div class="hero-vis rv zoom d2" id="heroVis" aria-hidden="true">
+      <div class="glass slackmsg step st1">
+        <div class="sm-head"><div class="sm-av">L</div><div><div class="sm-name">Lan (PM)<span class="sm-time">10:21</span></div><span class="sm-ch">#pizza-feedback</span></div></div>
+        <div class="sm-text"><span class="men">@Marcy</span> <span data-i="m.msg"></span>
+          <ul><li data-i="m.i1"></li><li data-i="m.i2"></li><li data-i="m.i3"></li></ul></div>
+      </div>
+      <svg class="arrow-path step st2" viewBox="0 0 220 150"><path d="M10 10 C 120 10, 90 140, 210 140"/></svg>
+      <div class="hero-tic step st2"><div class="bit cheer" id="heroTic"><div class="fl"><svg class="bsvg" viewBox="-6 -30 88 108" aria-hidden="true"><g class="chk"><rect x="24" y="-18" width="8" height="8" rx="2.5"/><rect x="32" y="-10" width="8" height="8" rx="2.5"/><rect x="40" y="-18" width="8" height="8" rx="2.5"/><rect x="48" y="-26" width="8" height="8" rx="2.5"/></g><path class="o" d="M20 0 H49.86 Q54 0 56.93 2.93 L73.07 19.07 Q76 22 76 26.14 V56 A20 20 0 0 1 56 76 H20 A20 20 0 0 1 0 56 V20 A20 20 0 0 1 20 0 Z"/><path class="in" d="M20 3 H50.5 Q54 3 54 6.5 V20 Q54 22 56 22 H69.5 Q73 22 73 25.5 V56 A17 17 0 0 1 56 73 H20 A17 17 0 0 1 3 56 V20 A17 17 0 0 1 20 3 Z"/><path class="hl" d="M3 20 A17 17 0 0 1 20 3 H51 Q54 3 54 6 H20 A17 17 0 0 0 3 23 Z"/><path class="sd" d="M3 56 A17 17 0 0 0 20 73 H56 A17 17 0 0 0 73 56 V52 A17 17 0 0 1 56 69 H20 A17 17 0 0 1 3 52 Z"/><path class="fd" d="M57 4.2 Q57 3 57.85 3.85 L72.15 18.15 Q73 19 71.8 19 H63.5 A6.5 6.5 0 0 1 57 12.5 Z"/><rect class="o" x="9" y="19" width="58" height="34" rx="13"/><rect class="vz" x="11" y="21" width="54" height="30" rx="11"/><rect class="vh" x="19" y="25" width="18" height="7" rx="3.5"/><g class="eyes"><g class="e-open"><rect x="24" y="31" width="3" height="3"/><rect x="24" y="34" width="3" height="3"/><rect x="24" y="37" width="3" height="3"/><rect x="27" y="28" width="3" height="3"/><rect x="27" y="31" width="3" height="3"/><rect x="27" y="34" width="3" height="3"/><rect x="27" y="37" width="3" height="3"/><rect x="27" y="40" width="3" height="3"/><rect x="30" y="31" width="3" height="3"/><rect x="30" y="34" width="3" height="3"/><rect x="30" y="37" width="3" height="3"/><rect x="43" y="31" width="3" height="3"/><rect x="43" y="34" width="3" height="3"/><rect x="43" y="37" width="3" height="3"/><rect x="46" y="28" width="3" height="3"/><rect x="46" y="31" width="3" height="3"/><rect x="46" y="34" width="3" height="3"/><rect x="46" y="37" width="3" height="3"/><rect x="46" y="40" width="3" height="3"/><rect x="49" y="31" width="3" height="3"/><rect x="49" y="34" width="3" height="3"/><rect x="49" y="37" width="3" height="3"/></g><g class="e-line"><rect x="21" y="34" width="3" height="3"/><rect x="24" y="34" width="3" height="3"/><rect x="27" y="34" width="3" height="3"/><rect x="30" y="34" width="3" height="3"/><rect x="33" y="34" width="3" height="3"/><rect x="40" y="34" width="3" height="3"/><rect x="43" y="34" width="3" height="3"/><rect x="46" y="34" width="3" height="3"/><rect x="49" y="34" width="3" height="3"/><rect x="52" y="34" width="3" height="3"/></g><g class="e-happy"><rect x="21" y="37" width="3" height="3"/><rect x="24" y="34" width="3" height="3"/><rect x="27" y="31" width="3" height="3"/><rect x="30" y="34" width="3" height="3"/><rect x="33" y="37" width="3" height="3"/><rect x="40" y="37" width="3" height="3"/><rect x="43" y="34" width="3" height="3"/><rect x="46" y="31" width="3" height="3"/><rect x="49" y="34" width="3" height="3"/><rect x="52" y="37" width="3" height="3"/></g><g class="e-wow"><rect x="24" y="28" width="3" height="3"/><rect x="27" y="28" width="3" height="3"/><rect x="30" y="28" width="3" height="3"/><rect x="21" y="31" width="3" height="3"/><rect x="33" y="31" width="3" height="3"/><rect x="21" y="34" width="3" height="3"/><rect x="33" y="34" width="3" height="3"/><rect x="21" y="37" width="3" height="3"/><rect x="33" y="37" width="3" height="3"/><rect x="24" y="40" width="3" height="3"/><rect x="27" y="40" width="3" height="3"/><rect x="30" y="40" width="3" height="3"/><rect x="43" y="28" width="3" height="3"/><rect x="46" y="28" width="3" height="3"/><rect x="49" y="28" width="3" height="3"/><rect x="40" y="31" width="3" height="3"/><rect x="52" y="31" width="3" height="3"/><rect x="40" y="34" width="3" height="3"/><rect x="52" y="34" width="3" height="3"/><rect x="40" y="37" width="3" height="3"/><rect x="52" y="37" width="3" height="3"/><rect x="43" y="40" width="3" height="3"/><rect x="46" y="40" width="3" height="3"/><rect x="49" y="40" width="3" height="3"/></g><g class="e-worried"><rect x="21" y="31" width="3" height="3"/><rect x="24" y="31" width="3" height="3"/><rect x="27" y="28" width="3" height="3"/><rect x="24" y="37" width="3" height="3"/><rect x="27" y="37" width="3" height="3"/><rect x="24" y="40" width="3" height="3"/><rect x="27" y="40" width="3" height="3"/><rect x="52" y="31" width="3" height="3"/><rect x="49" y="31" width="3" height="3"/><rect x="46" y="28" width="3" height="3"/><rect x="49" y="37" width="3" height="3"/><rect x="46" y="37" width="3" height="3"/><rect x="49" y="40" width="3" height="3"/><rect x="46" y="40" width="3" height="3"/></g></g></svg></div><div class="sh"></div></div></div>
+      <div class="glass hero-card step st3">
+        <div class="card is-new p-medium" style="box-shadow:none;padding:0">
+          <div class="tags"><span class="tag new" data-i="m.new"></span><span class="tag slack">Slack #pizza-feedback</span></div>
+          <h4 data-i="m.title"></h4>
+          <div class="ck-prog"><div class="bar"><span style="width:0%"></span></div><span id="heroCnt">0/3</span></div>
+          <div>
+            <label class="ck-item"><input type="checkbox" tabindex="-1"><span data-i="m.i1"></span></label>
+            <label class="ck-item"><input type="checkbox" tabindex="-1"><span data-i="m.i2"></span></label>
+            <label class="ck-item"><input type="checkbox" tabindex="-1"><span data-i="m.i3"></span></label>
+          </div>
+          <div class="foot"><span class="av" style="background:#d97706">L(</span><span data-i="m.from"></span><span class="due" data-i="m.today"></span></div>
+        </div>
+      </div>
+      <div class="glass toast-n step st3">
+        <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+        <div><b data-i="m.notiT"></b><span data-i="m.notiB"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PROBLEM ============ -->
+<!-- ============ SUMMARY ============ -->
+<section class="sec" id="summary">
+  <div class="wrap">
+    <div class="center">
+      <span class="kicker rv" data-i="sum.kicker"></span>
+      <h2 class="rv d1" data-i="sum.t"></h2>
+      <p class="lead rv d2" data-i="sum.sub"></p>
+    </div>
+    <div class="sum-grid">
+      <div class="sum-card rv d1">
+        <h3><i class="sum-ico solve"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></i><span data-i="sum.solve"></span></h3>
+          <div class="sum-row"><div class="p" data-i="sp1"></div><div class="arr">→</div><div class="s" data-i="ss1"></div></div>
+          <div class="sum-row"><div class="p" data-i="sp2"></div><div class="arr">→</div><div class="s" data-i="ss2"></div></div>
+          <div class="sum-row"><div class="p" data-i="sp3"></div><div class="arr">→</div><div class="s" data-i="ss3"></div></div>
+          <div class="sum-row"><div class="p" data-i="sp4"></div><div class="arr">→</div><div class="s" data-i="ss4"></div></div>
+          <div class="sum-row"><div class="p" data-i="sp5"></div><div class="arr">→</div><div class="s" data-i="ss5"></div></div>
+      </div>
+      <div class="sum-card rv d2">
+        <h3><i class="sum-ico use"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8l6 4-6 4z"/></svg></i><span data-i="sum.use"></span></h3>
+        <ol class="sum-steps">
+          <li><b data-i="su1t"></b><span data-ih="su1d"></span></li>
+          <li><b data-i="su2t"></b><span data-ih="su2d"></span></li>
+          <li><b data-i="su3t"></b><span data-ih="su3d"></span></li>
+          <li><b data-i="su4t"></b><span data-ih="su4d"></span></li>
+          <li><b data-i="su5t"></b><span data-ih="su5d"></span></li>
+          <li><b data-i="su6t"></b><span data-ih="su6d"></span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt" id="problem">
+  <div class="wrap">
+    <div class="center">
+      <span class="kicker rv" data-i="prob.kicker"></span>
+      <h2 class="rv d1" data-i="prob.title"></h2>
+      <p class="lead rv d2" data-i="prob.sub"></p>
+    </div>
+    <div class="scatter" aria-hidden="true">
+      <div class="bubble-s rv d1 float-a"><span class="where">#pizza-feedback</span><div><span class="who">Lan (PM)</span> · <span data-i="sc.1"></span></div></div>
+      <div class="bubble-s rv d2 float-b"><span class="where" data-i="sc.dm"></span><div><span class="who">Huy (Dev)</span> · <span data-i="sc.2"></span></div></div>
+      <div class="bubble-s rv d3 float-c"><span class="where" data-i="sc.thread"></span><div><span class="who">Minh (Lead)</span> · <span data-i="sc.3"></span></div></div>
+    </div>
+    <div class="prob-grid">
+      <div class="pcard rv d1"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="8" cy="18" r="2.5"/><circle cx="18" cy="17" r="2.5"/></svg></div><h3 data-i="p1.t"></h3><p data-i="p1.d"></p></div>
+      <div class="pcard rv d2"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></div><h3 data-i="p2.t"></h3><p data-i="p2.d"></p></div>
+      <div class="pcard rv d3"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/></svg></div><h3 data-i="p3.t"></h3><p data-i="p3.d"></p></div>
+      <div class="pcard rv d4"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><h3 data-i="p4.t"></h3><p data-i="p4.d"></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FLOW ============ -->
+<section class="sec" id="flow">
+  <div class="wrap">
+    <div class="center">
+      <span class="kicker rv" data-i="flow.kicker"></span>
+      <h2 class="rv d1" data-i="flow.title"></h2>
+      <p class="lead rv d2" data-i="flow.sub"></p>
+    </div>
+    <div class="flow" id="flowDiag">
+      <div class="fnode p rv d1">
+        <div class="fh"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg></i><span data-i="flow.p"></span></div>
+        <ul><li data-i="flow.p1"></li><li data-i="flow.p2"></li><li data-i="flow.p3"></li><li data-i="flow.p4"></li></ul>
+      </div>
+      <div class="fconn c1"><svg viewBox="0 0 64 24"><path d="M2 12 H54"/><path class="head" d="M52 5 L62 12 L52 19 Z"/></svg></div>
+      <div class="fnode s rv d2">
+        <div class="fh"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></i><span data-i="flow.s"></span></div>
+        <ul><li style="--i:0" data-i="flow.s1"></li><li style="--i:1" data-i="flow.s2"></li><li style="--i:2" data-i="flow.s3"></li><li style="--i:3" data-i="flow.s4"></li></ul>
+      </div>
+      <div class="fconn c2"><svg viewBox="0 0 64 24"><path d="M2 12 H54"/><path class="head" d="M52 5 L62 12 L52 19 Z"/></svg></div>
+      <div class="fnode b rv d3">
+        <div class="fh"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></i><span data-i="flow.b"></span></div>
+        <ul><li style="--i:0" data-i="flow.b1"></li><li style="--i:1" data-i="flow.b2"></li><li style="--i:2" data-i="flow.b3"></li><li style="--i:3" data-i="flow.b4"></li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SOLUTION ============ -->
+<section class="sec alt" id="solution" style="padding-bottom:60px">
+  <div class="wrap">
+    <div class="center">
+      <span class="kicker rv" data-i="sol.kicker"></span>
+      <h2 class="rv d1" data-i="sol.title"></h2>
+      <p class="lead rv d2" data-i="sol.sub"></p>
+    </div>
+
+    <!-- F1: Slack capture -->
+    <div class="feat">
+      <div class="ftext">
+        <span class="ftag rv"><i><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></i><span data-i="f1.tag"></span></span>
+        <h3 class="rv d1" data-i="f1.t"></h3>
+        <p class="rv d2" data-i="f1.d"></p>
+        <ul class="ticks rv d3"><li data-i="f1.b1"></li><li data-i="f1.b2"></li><li data-i="f1.b3"></li><li data-i="f1.b4"></li><li data-i="f1.b5"></li></ul>
+      </div>
+      <div class="fvis rv from-r d2">
+        <div class="win">
+          <div class="win-bar"><i></i><i></i><i></i><span data-i="f1.win"></span></div>
+          <div class="setup">
+            <div class="stp"><i>1</i><span data-i="f1.s1"></span></div>
+            <div class="tok"><span>xoxp-••••••••••••</span><span class="mbtn" style="flex:none" data-i="f1.connect"></span></div>
+            <div class="stp"><i>2</i><span data-i="f1.s2"></span><span style="margin-left:auto;font-size:11px;color:var(--muted);font-weight:600">Workspace: Supercent</span></div>
+            <div class="grp">
+              <div class="on"><input type="checkbox" checked tabindex="-1"> Lan (PM) <em data-i="f1.dm"></em></div>
+              <div class="on"><input type="checkbox" checked tabindex="-1"> #pizza-feedback <em data-i="f1.pub"></em></div>
+              <div><input type="checkbox" tabindex="-1"> #random <em data-i="f1.pub"></em></div>
+            </div>
+            <div class="stp"><i>3</i><span data-i="f1.s3"></span></div>
+            <label class="chk"><input type="checkbox" checked tabindex="-1"><span data-i="f1.only"></span></label>
+            <div class="pill-row"><span>sửa</span><span>fix</span><span>chỉnh</span><span>feedback</span><span>change</span><span>수정</span><span>부탁</span><span>…</span></div>
+          </div>
+        </div>
+        <div class="glass convert">
+          <div class="card is-new p-medium" style="box-shadow:none;padding:0">
+            <div class="tags"><span class="tag new" data-i="m.new"></span><span class="tag slack">Slack #DM Huy (Dev)</span></div>
+            <h4 data-i="f1.cardT"></h4>
+            <div class="ck-prog"><div class="bar"><span style="width:0"></span></div>0/2</div>
+            <div><div class="ck-item"><input type="checkbox" tabindex="-1"><span data-i="f1.ci1"></span></div><div class="ck-item"><input type="checkbox" tabindex="-1"><span data-i="f1.ci2"></span></div></div>
+            <div class="foot"><span class="av" style="background:#7c3aed">HD</span><span data-i="f1.from"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- F2: Board -->
+    <div class="feat rev wide">
+      <div class="ftext">
+        <span class="ftag rv"><i><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg></i><span data-i="f2.tag"></span></span>
+        <h3 class="rv d1" data-i="f2.t"></h3>
+        <p class="rv d2" data-i="f2.d"></p>
+        <ul class="ticks rv d3"><li data-i="f2.b1"></li><li data-i="f2.b2"></li><li data-i="f2.b3"></li><li data-i="f2.b4"></li><li data-i="f2.b5"></li></ul>
+        <span class="hint rv d4"><span data-i="f2.hint"></span></span>
+      </div>
+      <div class="fvis rv from-l d2">
+        <div class="win demo-board">
+          <div class="win-bar"><i></i><i></i><i></i><span>Checkbit</span></div>
+          <div class="app">
+            <div class="a-hdr"><span class="a-brand"><svg class="lgo" viewBox="0 0 34 34" aria-hidden="true"><path class="o" d="M11 0 H22.14 Q24 0 25.32 1.32 L32.68 8.68 Q34 10 34 11.86 V23 A11 11 0 0 1 23 34 H11 A11 11 0 0 1 0 23 V11 A11 11 0 0 1 11 0 Z"/><path class="b" d="M11 0 H21.2 Q24.5 0 24.5 3.3 V6.5 Q24.5 9.5 27.5 9.5 H30.7 Q34 9.5 34 12.8 V23 A11 11 0 0 1 23 34 H11 A11 11 0 0 1 0 23 V11 A11 11 0 0 1 11 0 Z"/><path d="M11.75 17 L15.5 20.75 L22.25 13.25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Checkbit</span><span class="a-search"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span data-i="d.search"></span></span><span class="sp"></span><span class="a-slack"><i></i>Slack<small>#pizza-feedback</small></span></div>
+            <div class="a-pills"><span class="pl"><span data-i="d.today"></span><em id="dCntToday">2</em></span><span class="pl"><span data-i="d.slack"></span><em class="red">1</em></span><span class="pl-sep"></span><span class="pl on"><i style="background:var(--accent)"></i>Luna Pizza</span><span class="pl"><i style="background:#db2777"></i>Marketing</span><span class="sp"></span><span class="pl"><span data-i="d.report"></span><em>17:30</em></span><span class="pl pri" data-i="d.add"></span></div>
+            <div class="main">
+              <div class="main-top"><b><i></i>Luna Pizza</b><span class="sp"></span><span class="mbtn sl" data-i="d.fetch"></span></div>
+              <div class="cols" id="demoCols"></div>
+              <div style="display:flex"><button class="btn ghost sm reset" id="demoReset" data-i="d.reset"></button></div>
+            </div>
+          </div>
+</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- F3: Bit -->
+    <div class="feat">
+      <div class="ftext">
+        <span class="ftag rv"><i><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><rect x="4" y="7" width="16" height="12" rx="4"/><path d="M12 3v4"/></svg></i><span data-i="f3.tag"></span></span>
+        <h3 class="rv d1" data-i="f3.t"></h3>
+        <p class="rv d2" data-i="f3.d"></p>
+        <ul class="ticks rv d3"><li data-i="f3.b1"></li><li data-i="f3.b2"></li><li data-i="f3.b3"></li><li data-i="f3.b4"></li><li data-i="f3.b5"></li></ul>
+        <span class="hint rv d4" data-i="f3.hint"></span>
+      </div>
+      <div class="fvis rv zoom d2">
+        <div class="tic-stage" id="ticStage">
+          <div class="tic-bub" id="ticBub"><small data-i="tic.name"></small><div id="ticText"></div><div class="acts" id="ticActs"></div></div>
+          <div class="bit" id="demoTic" role="button" tabindex="0" aria-label="Bit"><div class="fl"><svg class="bsvg" viewBox="-6 -30 88 108" aria-hidden="true"><g class="chk"><rect x="24" y="-18" width="8" height="8" rx="2.5"/><rect x="32" y="-10" width="8" height="8" rx="2.5"/><rect x="40" y="-18" width="8" height="8" rx="2.5"/><rect x="48" y="-26" width="8" height="8" rx="2.5"/></g><path class="o" d="M20 0 H49.86 Q54 0 56.93 2.93 L73.07 19.07 Q76 22 76 26.14 V56 A20 20 0 0 1 56 76 H20 A20 20 0 0 1 0 56 V20 A20 20 0 0 1 20 0 Z"/><path class="in" d="M20 3 H50.5 Q54 3 54 6.5 V20 Q54 22 56 22 H69.5 Q73 22 73 25.5 V56 A17 17 0 0 1 56 73 H20 A17 17 0 0 1 3 56 V20 A17 17 0 0 1 20 3 Z"/><path class="hl" d="M3 20 A17 17 0 0 1 20 3 H51 Q54 3 54 6 H20 A17 17 0 0 0 3 23 Z"/><path class="sd" d="M3 56 A17 17 0 0 0 20 73 H56 A17 17 0 0 0 73 56 V52 A17 17 0 0 1 56 69 H20 A17 17 0 0 1 3 52 Z"/><path class="fd" d="M57 4.2 Q57 3 57.85 3.85 L72.15 18.15 Q73 19 71.8 19 H63.5 A6.5 6.5 0 0 1 57 12.5 Z"/><rect class="o" x="9" y="19" width="58" height="34" rx="13"/><rect class="vz" x="11" y="21" width="54" height="30" rx="11"/><rect class="vh" x="19" y="25" width="18" height="7" rx="3.5"/><g class="eyes"><g class="e-open"><rect x="24" y="31" width="3" height="3"/><rect x="24" y="34" width="3" height="3"/><rect x="24" y="37" width="3" height="3"/><rect x="27" y="28" width="3" height="3"/><rect x="27" y="31" width="3" height="3"/><rect x="27" y="34" width="3" height="3"/><rect x="27" y="37" width="3" height="3"/><rect x="27" y="40" width="3" height="3"/><rect x="30" y="31" width="3" height="3"/><rect x="30" y="34" width="3" height="3"/><rect x="30" y="37" width="3" height="3"/><rect x="43" y="31" width="3" height="3"/><rect x="43" y="34" width="3" height="3"/><rect x="43" y="37" width="3" height="3"/><rect x="46" y="28" width="3" height="3"/><rect x="46" y="31" width="3" height="3"/><rect x="46" y="34" width="3" height="3"/><rect x="46" y="37" width="3" height="3"/><rect x="46" y="40" width="3" height="3"/><rect x="49" y="31" width="3" height="3"/><rect x="49" y="34" width="3" height="3"/><rect x="49" y="37" width="3" height="3"/></g><g class="e-line"><rect x="21" y="34" width="3" height="3"/><rect x="24" y="34" width="3" height="3"/><rect x="27" y="34" width="3" height="3"/><rect x="30" y="34" width="3" height="3"/><rect x="33" y="34" width="3" height="3"/><rect x="40" y="34" width="3" height="3"/><rect x="43" y="34" width="3" height="3"/><rect x="46" y="34" width="3" height="3"/><rect x="49" y="34" width="3" height="3"/><rect x="52" y="34" width="3" height="3"/></g><g class="e-happy"><rect x="21" y="37" width="3" height="3"/><rect x="24" y="34" width="3" height="3"/><rect x="27" y="31" width="3" height="3"/><rect x="30" y="34" width="3" height="3"/><rect x="33" y="37" width="3" height="3"/><rect x="40" y="37" width="3" height="3"/><rect x="43" y="34" width="3" height="3"/><rect x="46" y="31" width="3" height="3"/><rect x="49" y="34" width="3" height="3"/><rect x="52" y="37" width="3" height="3"/></g><g class="e-wow"><rect x="24" y="28" width="3" height="3"/><rect x="27" y="28" width="3" height="3"/><rect x="30" y="28" width="3" height="3"/><rect x="21" y="31" width="3" height="3"/><rect x="33" y="31" width="3" height="3"/><rect x="21" y="34" width="3" height="3"/><rect x="33" y="34" width="3" height="3"/><rect x="21" y="37" width="3" height="3"/><rect x="33" y="37" width="3" height="3"/><rect x="24" y="40" width="3" height="3"/><rect x="27" y="40" width="3" height="3"/><rect x="30" y="40" width="3" height="3"/><rect x="43" y="28" width="3" height="3"/><rect x="46" y="28" width="3" height="3"/><rect x="49" y="28" width="3" height="3"/><rect x="40" y="31" width="3" height="3"/><rect x="52" y="31" width="3" height="3"/><rect x="40" y="34" width="3" height="3"/><rect x="52" y="34" width="3" height="3"/><rect x="40" y="37" width="3" height="3"/><rect x="52" y="37" width="3" height="3"/><rect x="43" y="40" width="3" height="3"/><rect x="46" y="40" width="3" height="3"/><rect x="49" y="40" width="3" height="3"/></g><g class="e-worried"><rect x="21" y="31" width="3" height="3"/><rect x="24" y="31" width="3" height="3"/><rect x="27" y="28" width="3" height="3"/><rect x="24" y="37" width="3" height="3"/><rect x="27" y="37" width="3" height="3"/><rect x="24" y="40" width="3" height="3"/><rect x="27" y="40" width="3" height="3"/><rect x="52" y="31" width="3" height="3"/><rect x="49" y="31" width="3" height="3"/><rect x="46" y="28" width="3" height="3"/><rect x="49" y="37" width="3" height="3"/><rect x="46" y="37" width="3" height="3"/><rect x="49" y="40" width="3" height="3"/><rect x="46" y="40" width="3" height="3"/></g></g></svg><div class="badge" id="ticBadge">✉ 1</div></div><div class="sh"></div></div>
+          <div class="mood-tabs" id="moodTabs">
+            <button data-m="0" class="on" data-i="tic.m0"></button><button data-m="1" data-i="tic.m1"></button><button data-m="2" data-i="tic.m2"></button><button data-m="3" data-i="tic.m3"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- F4: Daily report -->
+    <div class="feat rev">
+      <div class="ftext">
+        <span class="ftag rv"><i><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></i><span data-i="f4.tag"></span></span>
+        <h3 class="rv d1" data-i="f4.t"></h3>
+        <p class="rv d2" data-i="f4.d"></p>
+        <ul class="ticks rv d3"><li data-i="f4.b1"></li><li data-i="f4.b2"></li><li data-i="f4.b3"></li><li data-i="f4.b4"></li></ul>
+      </div>
+      <div class="fvis rv from-l d2">
+        <div class="win report">
+          <div class="rep-h"><b>Daily report · <span data-i="f4.date"></span></b><span class="date">05/11/2026</span></div>
+          <div class="rep-b">
+            <div class="rep-s" data-ih="f4.status"></div>
+            <div class="rep-f"><label data-i="f4.done"></label><div data-ih="f4.doneV"></div></div>
+            <div class="rep-2">
+              <div class="rep-f"><label data-i="f4.prog"></label><div data-ih="f4.progV"></div></div>
+              <div class="rep-f"><label data-i="f4.plan"></label><div data-ih="f4.planV"></div></div>
+            </div>
+          </div>
+          <div class="rep-foot"><span class="mbtn" data-i="f4.copy"></span><span class="mbtn" data-i="f4.notion"></span><span class="mbtn sl" data-i="f4.slack"></span></div>
+        </div>
+        <div class="glass clock"><div class="ring"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></div><div class="t">17:30<small data-i="f4.clock"></small></div></div>
+      </div>
+    </div>
+
+    <!-- F5: A day with Bit -->
+    <div class="feat">
+      <div class="ftext">
+        <span class="ftag rv"><i><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><span data-i="f5.tag"></span></span>
+        <h3 class="rv d1" data-i="f5.t"></h3>
+        <p class="rv d2" data-i="f5.d"></p>
+        <ul class="ticks rv d3"><li data-i="f5.b1"></li><li data-i="f5.b2"></li><li data-i="f5.b3"></li></ul>
+      </div>
+      <div class="fvis rv from-r d2">
+        <div class="win">
+          <div class="win-bar"><i></i><i></i><i></i><span data-i="f5.win"></span></div>
+          <div class="day">
+            <div class="day-r"><time>08:45</time><div><b data-i="tl1.t"></b><p data-i="tl1.d"></p></div></div>
+            <div class="day-r"><time><span class="day-key">⌥</span><span class="day-key">Space</span></time><div><b data-i="tl2.t"></b><p data-i="tl2.d"></p></div></div>
+            <div class="day-r"><time>↩</time><div><b data-i="tl3.t"></b><p data-i="tl3.d"></p></div></div>
+            <div class="day-r"><time>17:30</time><div><b data-i="tl4.t"></b><p data-i="tl4.d"></p></div></div>
+            <div class="day-r"><time>📊</time><div><b data-i="tl5.t"></b><p data-i="tl5.d"></p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- more -->
+    <div class="center" style="margin-top:50px">
+      <h2 class="rv" style="font-size:clamp(26px,3vw,34px)" data-i="more.t"></h2>
+    </div>
+    <div class="mgrid">
+      <div class="mcard rv d1"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.5a1.5 1.5 0 0 0-1 2.6A1.9 1.9 0 0 1 12 22z"/></svg></div>
+        <h3 data-i="m1.t"></h3><p data-i="m1.d"></p>
+        <div class="modes" id="modeDemo"><button class="on" data-i="m1.light"></button><button data-i="m1.dark"></button><button data-i="m1.sys"></button></div>
+        <div class="swatches" id="swatchDemo"></div>
+        <div class="mini-prev" aria-hidden="true"><div class="mp-top"><b>Luna Pizza</b><span class="mp-btn">+</span></div>
+          <div class="mp-card card p-medium"><div class="tags"><span class="tag new" data-i="m.new"></span></div><h4 data-i="m.title"></h4><div class="ck-prog"><div class="bar"><span style="width:66%"></span></div>2/3</div></div></div></div>
+      <div class="mcard rv d2"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+        <h3 data-i="m2.t"></h3><p data-i="m2.d"></p>
+        <div class="langs-demo"><span>🇻🇳 Thêm việc</span><span>🇺🇸 Add task</span><span>🇰🇷 할 일 추가</span></div></div>
+      <div class="mcard rv d3"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 14l2 2 4-4"/></svg></div>
+        <h3 data-i="m3.t"></h3><p data-i="m3.d"></p></div>
+      <div class="mcard rv d1"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></div>
+        <h3 data-i="m4.t"></h3><p data-i="m4.d"></p></div>
+      <div class="mcard rv d2"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
+        <h3 data-i="m5.t"></h3><p data-i="m5.d"></p></div>
+      <div class="mcard rv d3"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M8 15h3"/></svg></div>
+        <h3 data-i="m6.t"></h3><p data-i="m6.d"></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOW ============ -->
+<section class="sec" id="how">
+  <div class="wrap">
+    <div class="center">
+      <span class="kicker rv" data-i="how.kicker"></span>
+      <h2 class="rv d1" data-i="how.t"></h2>
+    </div>
+    <div class="steps">
+      <div class="stepc rv d1"><div class="n">1</div><h3 data-i="s1.t"></h3><p data-i="s1.d"></p></div>
+      <div class="stepc rv d2"><div class="n">2</div><h3 data-i="s2.t"></h3><p data-i="s2.d"></p></div>
+      <div class="stepc rv d3"><div class="n">3</div><h3 data-i="s3.t"></h3><p data-i="s3.d"></p></div>
+      <div class="stepc rv d4"><div class="n">4</div><h3 data-i="s4.t"></h3><p data-i="s4.d"></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BENEFITS ============ -->
+<section class="sec alt" id="benefits">
+  <div class="wrap">
+    <div class="center">
+      <span class="kicker rv" data-i="ben.kicker"></span>
+      <h2 class="rv d1" data-i="ben.t"></h2>
+      <p class="lead rv d2" data-i="ben.sub"></p>
+    </div>
+    <div class="bgrid">
+      <div class="bcard rv d1"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg></div><h3 data-i="b1.t"></h3><p data-i="b1.d"></p></div>
+      <div class="bcard rv d2"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div><h3 data-i="b2.t"></h3><p data-i="b2.d"></p></div>
+      <div class="bcard rv d3"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></div><h3 data-i="b3.t"></h3><p data-i="b3.d"></p></div>
+      <div class="bcard rv d1"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div><h3 data-i="b4.t"></h3><p data-i="b4.d"></p></div>
+      <div class="bcard rv d2"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></div><h3 data-i="b5.t"></h3><p data-i="b5.d"></p></div>
+      <div class="bcard rv d3"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></div><h3 data-i="b6.t"></h3><p data-i="b6.d"></p></div>
+    </div>
+    <p class="disclaim rv"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg><span data-i="ben.note"></span></p>
+  </div>
+</section>
+
+<!-- ============ LIMITATIONS ============ -->
+<section class="sec" id="limits">
+  <div class="wrap">
+    <div class="center">
+      <span class="kicker rv" data-i="lim.kicker"></span>
+      <h2 class="rv d1" data-i="lim.t"></h2>
+      <p class="lead rv d2" data-i="lim.sub"></p>
+    </div>
+    <div class="lim-wrap">
+      <div class="lim-list" id="limList"></div>
+      <aside class="res rv from-r">
+        <h3 data-i="res.t"></h3>
+        <div class="ri"><b><i><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></i><span data-i="r1.t"></span></b><p data-i="r1.d"></p>
+          <div class="scopes"><code>channels:read</code><code>groups:read</code><code>mpim:read</code><code>im:read</code><code>channels:history</code><code>groups:history</code><code>mpim:history</code><code>im:history</code><code>users:read</code><code>files:read</code><code>chat:write</code><code>files:write</code></div></div>
+        <div class="ri"><b><i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg></i><span data-i="r2.t"></span></b><p data-i="r2.d"></p></div>
+        <div class="ri"><b><i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9v6M9 9l6 6V9"/></svg></i><span data-i="r3.t"></span></b><p data-i="r3.d"></p></div>
+        <div class="ri"><b><i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></i><span data-i="r4.t"></span></b><p data-i="r4.d"></p></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CTA ============ -->
+<div class="cta rv zoom">
+  <div class="bit cheer" id="ctaTic" aria-hidden="true"><div class="fl"><svg class="bsvg" viewBox="-6 -30 88 108" aria-hidden="true"><g class="chk"><rect x="24" y="-18" width="8" height="8" rx="2.5"/><rect x="32" y="-10" width="8" height="8" rx="2.5"/><rect x="40" y="-18" width="8" height="8" rx="2.5"/><rect x="48" y="-26" width="8" height="8" rx="2.5"/></g><path class="o" d="M20 0 H49.86 Q54 0 56.93 2.93 L73.07 19.07 Q76 22 76 26.14 V56 A20 20 0 0 1 56 76 H20 A20 20 0 0 1 0 56 V20 A20 20 0 0 1 20 0 Z"/><path class="in" d="M20 3 H50.5 Q54 3 54 6.5 V20 Q54 22 56 22 H69.5 Q73 22 73 25.5 V56 A17 17 0 0 1 56 73 H20 A17 17 0 0 1 3 56 V20 A17 17 0 0 1 20 3 Z"/><path class="hl" d="M3 20 A17 17 0 0 1 20 3 H51 Q54 3 54 6 H20 A17 17 0 0 0 3 23 Z"/><path class="sd" d="M3 56 A17 17 0 0 0 20 73 H56 A17 17 0 0 0 73 56 V52 A17 17 0 0 1 56 69 H20 A17 17 0 0 1 3 52 Z"/><path class="fd" d="M57 4.2 Q57 3 57.85 3.85 L72.15 18.15 Q73 19 71.8 19 H63.5 A6.5 6.5 0 0 1 57 12.5 Z"/><rect class="o" x="9" y="19" width="58" height="34" rx="13"/><rect class="vz" x="11" y="21" width="54" height="30" rx="11"/><rect class="vh" x="19" y="25" width="18" height="7" rx="3.5"/><g class="eyes"><g class="e-open"><rect x="24" y="31" width="3" height="3"/><rect x="24" y="34" width="3" height="3"/><rect x="24" y="37" width="3" height="3"/><rect x="27" y="28" width="3" height="3"/><rect x="27" y="31" width="3" height="3"/><rect x="27" y="34" width="3" height="3"/><rect x="27" y="37" width="3" height="3"/><rect x="27" y="40" width="3" height="3"/><rect x="30" y="31" width="3" height="3"/><rect x="30" y="34" width="3" height="3"/><rect x="30" y="37" width="3" height="3"/><rect x="43" y="31" width="3" height="3"/><rect x="43" y="34" width="3" height="3"/><rect x="43" y="37" width="3" height="3"/><rect x="46" y="28" width="3" height="3"/><rect x="46" y="31" width="3" height="3"/><rect x="46" y="34" width="3" height="3"/><rect x="46" y="37" width="3" height="3"/><rect x="46" y="40" width="3" height="3"/><rect x="49" y="31" width="3" height="3"/><rect x="49" y="34" width="3" height="3"/><rect x="49" y="37" width="3" height="3"/></g><g class="e-line"><rect x="21" y="34" width="3" height="3"/><rect x="24" y="34" width="3" height="3"/><rect x="27" y="34" width="3" height="3"/><rect x="30" y="34" width="3" height="3"/><rect x="33" y="34" width="3" height="3"/><rect x="40" y="34" width="3" height="3"/><rect x="43" y="34" width="3" height="3"/><rect x="46" y="34" width="3" height="3"/><rect x="49" y="34" width="3" height="3"/><rect x="52" y="34" width="3" height="3"/></g><g class="e-happy"><rect x="21" y="37" width="3" height="3"/><rect x="24" y="34" width="3" height="3"/><rect x="27" y="31" width="3" height="3"/><rect x="30" y="34" width="3" height="3"/><rect x="33" y="37" width="3" height="3"/><rect x="40" y="37" width="3" height="3"/><rect x="43" y="34" width="3" height="3"/><rect x="46" y="31" width="3" height="3"/><rect x="49" y="34" width="3" height="3"/><rect x="52" y="37" width="3" height="3"/></g><g class="e-wow"><rect x="24" y="28" width="3" height="3"/><rect x="27" y="28" width="3" height="3"/><rect x="30" y="28" width="3" height="3"/><rect x="21" y="31" width="3" height="3"/><rect x="33" y="31" width="3" height="3"/><rect x="21" y="34" width="3" height="3"/><rect x="33" y="34" width="3" height="3"/><rect x="21" y="37" width="3" height="3"/><rect x="33" y="37" width="3" height="3"/><rect x="24" y="40" width="3" height="3"/><rect x="27" y="40" width="3" height="3"/><rect x="30" y="40" width="3" height="3"/><rect x="43" y="28" width="3" height="3"/><rect x="46" y="28" width="3" height="3"/><rect x="49" y="28" width="3" height="3"/><rect x="40" y="31" width="3" height="3"/><rect x="52" y="31" width="3" height="3"/><rect x="40" y="34" width="3" height="3"/><rect x="52" y="34" width="3" height="3"/><rect x="40" y="37" width="3" height="3"/><rect x="52" y="37" width="3" height="3"/><rect x="43" y="40" width="3" height="3"/><rect x="46" y="40" width="3" height="3"/><rect x="49" y="40" width="3" height="3"/></g><g class="e-worried"><rect x="21" y="31" width="3" height="3"/><rect x="24" y="31" width="3" height="3"/><rect x="27" y="28" width="3" height="3"/><rect x="24" y="37" width="3" height="3"/><rect x="27" y="37" width="3" height="3"/><rect x="24" y="40" width="3" height="3"/><rect x="27" y="40" width="3" height="3"/><rect x="52" y="31" width="3" height="3"/><rect x="49" y="31" width="3" height="3"/><rect x="46" y="28" width="3" height="3"/><rect x="49" y="37" width="3" height="3"/><rect x="46" y="37" width="3" height="3"/><rect x="49" y="40" width="3" height="3"/><rect x="46" y="40" width="3" height="3"/></g></g></svg></div><div class="sh"></div></div>
+  <h2 data-i="cta.t"></h2>
+  <p data-i="cta.d"></p>
+  <a class="btn" href="index.html"><span data-i="nav.cta"></span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span class="logo" style="font-size:15px"><svg class="lgo" style="width:24px;height:24px" viewBox="0 0 34 34" aria-hidden="true"><path class="o" d="M11 0 H22.14 Q24 0 25.32 1.32 L32.68 8.68 Q34 10 34 11.86 V23 A11 11 0 0 1 23 34 H11 A11 11 0 0 1 0 23 V11 A11 11 0 0 1 11 0 Z"/><path class="b" d="M11 0 H21.2 Q24.5 0 24.5 3.3 V6.5 Q24.5 9.5 27.5 9.5 H30.7 Q34 9.5 34 12.8 V23 A11 11 0 0 1 23 34 H11 A11 11 0 0 1 0 23 V11 A11 11 0 0 1 11 0 Z"/><path d="M11.75 17 L15.5 20.75 L22.25 13.25" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Checkbit</span>
+    <span class="grow"></span>
+    <span data-i="foot"></span>
+  </div>
+</footer>
+
+<script>
+(function(){
+'use strict';
+/* ==========================================================
+   Content in 3 languages: key → [Tiếng Việt, English, 한국어]
+   Everything below describes features that exist in index.html.
+   ========================================================== */
+const T = {
+'nav.summary':['Tóm tắt','Summary','요약'],
+'sum.kicker':['Tóm tắt','Summary','요약'],
+'sum.t':['Checkbit trong một phút','Checkbit in one minute','1분 만에 보는 Checkbit'],
+'sum.sub':['Giải quyết được gì, và dùng thế nào — gói gọn trong một màn hình.','What it solves and how to use it — on one screen.','무엇을 해결하고 어떻게 쓰는지 한 화면에 담았어요.'],
+'sum.solve':['Giải quyết được gì','What it solves','해결하는 문제'],
+'sum.use':['Cách sử dụng','How to use it','사용 방법'],
+'sp1':['Feedback rải rác ở kênh Slack, thread, tin nhắn riêng và Notion','Feedback scattered across Slack channels, threads, DMs and Notion','Slack 채널·스레드·개인 메시지·Notion에 흩어진 피드백'],
+'ss1':['Tự gom về một bảng, mỗi ý cần sửa thành một mục checklist','Gathered on one board, every fix becomes a checklist item','한 보드에 모이고, 고칠 내용마다 체크리스트 항목이 돼요'],
+'sp2':['Chép tay vào ghi chú, dễ quên mục nào đã sửa','Copying by hand and losing track of what’s fixed','손으로 옮겨 적고, 무엇을 고쳤는지 놓쳐요'],
+'ss2':['Tự ghi người gửi, ảnh, hạn chót; tích ở Checkbit thì Notion cũng được tích','Sender, images and due date saved for you; tick in Checkbit and Notion is ticked too','보낸 사람·이미지·마감일이 자동 저장되고, Checkbit에서 체크하면 Notion도 체크돼요'],
+'sp3':['Đầu ngày không biết bắt đầu từ đâu','No clear place to start the day','하루를 어디서 시작할지 모름'],
+'ss3':['Bit hỏi “hôm nay mình sẽ làm gì?” và giúp lên checklist trong ngày','Bit asks “what are we doing today?” and helps you plan the day’s checklist','비트가 “오늘은 뭘 할까요?”라고 묻고 오늘 체크리스트를 함께 만들어요'],
+'sp4':['Bỏ sót feedback mới, quên việc đang dở','Missing new feedback and forgetting open tasks','새 피드백을 놓치고 남은 일을 잊어요'],
+'ss4':['Bit báo ngay, nhắc lại nếu chưa xem, và im lặng khi bạn họp','Bit tells you right away, reminds you if you haven’t looked, and stays quiet in meetings','비트가 바로 알리고, 안 봤으면 다시 알려 주고, 회의 중엔 조용해요'],
+'sp5':['Cuối ngày viết report lại từ đầu','Writing the end-of-day report from scratch','하루 끝에 리포트를 처음부터 작성'],
+'ss5':['17:30 Bit tổng kết, chuyển việc dở sang mai, report soạn sẵn để gửi','At 17:30 Bit wraps up, moves leftovers to tomorrow and drafts the report','17:30에 비트가 정리하고, 남은 일을 내일로 옮기고, 리포트 초안을 준비해요'],
+'su1t':['Cài một lần','Install once','한 번 설치'],
+'su1d':['Giải nén <code>Checkbit.zip</code>, mở Terminal và chạy <code>bash install.sh</code> (Mac, macOS 13+). Không dùng Mac: mở <code>index.html</code> bằng Chrome/Edge.','Unzip <code>Checkbit.zip</code>, open Terminal and run <code>bash install.sh</code> (Mac, macOS 13+). Not on a Mac: open <code>index.html</code> in Chrome/Edge.','<code>Checkbit.zip</code>을 풀고 터미널에서 <code>bash install.sh</code>를 실행해요(Mac, macOS 13+). Mac이 아니면 Chrome/Edge로 <code>index.html</code>을 열어요.'],
+'su2t':['Kết nối Slack & Notion','Connect Slack & Notion','Slack·Notion 연결'],
+'su2d':['Bấm ✓ trên thanh menu → Mở bảng việc. Dán Slack token rồi chọn kênh; dán Notion token rồi chọn trang feedback.','Click ✓ in the menu bar → Open board. Paste your Slack token and pick channels; paste your Notion token and pick the feedback pages.','메뉴 막대의 ✓ → 보드 열기. Slack 토큰을 붙여 넣고 채널을 고르고, Notion 토큰을 붙여 넣고 피드백 페이지를 골라요.'],
+'su3t':['Mỗi sáng trả lời Bit','Answer Bit each morning','매일 아침 비트에게 답하기'],
+'su3d':['Có feedback mới thì xem trước; không có thì ghi việc cần làm, Bit làm thành checklist.','Review new feedback first; if there’s none, write your tasks and Bit makes the checklist.','새 피드백이 있으면 먼저 보고, 없으면 할 일을 적으면 비트가 체크리스트로 만들어요.'],
+'su4t':['Làm và tích','Work and tick','작업하고 체크'],
+'su4d':['Tích từng mục khi sửa xong; <code>⌥Space</code> để thêm việc nhanh; sửa xong feedback Slack thì báo lại trong thread.','Tick each item as you fix it; <code>⌥Space</code> to quick-add a task; reply in the Slack thread when a feedback is fixed.','고칠 때마다 체크하고, <code>⌥Space</code>로 빠르게 추가하고, Slack 피드백을 고치면 스레드에 답장해요.'],
+'su5t':['17:30 tổng kết','Wrap up at 17:30','17:30 정리'],
+'su5d':['Tích nốt, chuyển phần dở sang ngày mai, xem lại daily report rồi gửi Slack hoặc Notion.','Tick the rest, move leftovers to tomorrow, review the daily report and send it to Slack or Notion.','남은 걸 체크하고, 내일로 옮기고, 데일리 리포트를 확인해 Slack이나 Notion으로 보내요.'],
+'su6t':['Góp ý cho Checkbit','Send feedback on Checkbit','Checkbit 의견 보내기'],
+'su6d':['Gặp lỗi hay có ý tưởng: bấm <code>Góp ý</code>, viết vài dòng, dán ảnh – góp ý tới thẳng người làm Checkbit qua Slack.','Bug or idea? Press <code>Feedback</code>, write a few lines, paste a screenshot – it goes straight to the maker over Slack.','버그나 아이디어가 있으면 <code>의견</code>을 눌러 몇 줄 쓰고 스크린샷을 붙여넣으세요 – Slack으로 제작자에게 바로 가요.'],
+'hero.sub':['Checkbit đọc feedback gửi cho bạn trên Slack và Notion rồi tách thành từng mục cần sửa. Bit ngồi trên màn hình Mac: mỗi sáng hỏi “hôm nay mình sẽ làm gì?”, nhắc bạn trong ngày và tổng kết lúc 17:30.','Checkbit reads the feedback sent to you on Slack and Notion and splits it into items to fix. Bit sits on your Mac screen: every morning it asks “what are we doing today?”, reminds you during the day and wraps up at 17:30.','Checkbit은 Slack과 Notion으로 받은 피드백을 읽고 고칠 항목으로 나눠요. 비트는 Mac 화면에 있으면서 매일 아침 “오늘은 뭘 할까요?”라고 묻고, 하루 동안 챙겨 주고, 17:30에 하루를 정리해요.'],
+'tic.a.save':['Lưu checklist','Save checklist','체크리스트 저장'],
+'tic.a.later2':['Để sau','Later','나중에'],
+'f4.d':['Đến giờ hẹn (mặc định 17:30, thứ Hai đến thứ Sáu), Bit cho biết hôm nay bạn xong bao nhiêu việc. Bạn tích nốt mục đã làm, phần còn lại một bấm là sang ngày làm việc tiếp theo. Report tổng hợp việc đã xong, đang làm và kế hoạch ngày mai — bạn sửa, thêm ảnh rồi gửi.','At the set time (17:30 by default, Monday to Friday), Bit tells you how much you finished today. Tick what’s done and move the rest to the next working day in one click. The report lists what’s done, in progress and planned for tomorrow — edit it, add images and send.','설정한 시간(기본 17:30, 월~금)이 되면 비트가 오늘 끝낸 일을 알려 줘요. 끝낸 항목을 체크하고 나머지는 한 번에 다음 근무일로 옮겨요. 리포트에는 완료·진행 중·내일 계획이 정리돼 있어요 — 고치고, 이미지를 넣고, 보내세요.'],
+'f5.tag':['Một ngày với Bit','A day with Bit','비트와 함께하는 하루'],
+'f5.t':['Từ lúc mở máy đến lúc gửi report','From opening your Mac to sending the report','Mac을 열 때부터 리포트를 보낼 때까지'],
+'f5.d':['Lần đầu bạn dùng máy mỗi ngày, Bit hiện lên hỏi việc. Có feedback mới thì nhắc bạn xem trước; không có thì mở ngay ô để bạn ghi checklist trong ngày.','The first time you use your Mac each day, Bit pops up and asks for your plan. If there’s new feedback it points you there first; if not, it opens a box to write today’s checklist.','매일 처음 Mac을 쓸 때 비트가 나타나 계획을 물어요. 새 피드백이 있으면 먼저 보라고 알려 주고, 없으면 오늘 체크리스트를 적을 칸을 바로 열어요.'],
+'f5.b1':['Việc còn dở hôm trước được gợi ý, bấm một lần là thêm vào hôm nay','Leftovers from last time are suggested; one tap adds them to today','지난번에 못 끝낸 일을 제안하고, 한 번 누르면 오늘에 추가돼요'],
+'f5.b2':['Sửa xong feedback Slack, Bit hỏi có muốn báo lại trong thread không; bạn xem, thêm ảnh bản đã sửa rồi tự bấm gửi','When a Slack feedback is fixed, Bit offers to reply in the thread; you review it, add images of the fix and press send yourself','Slack 피드백을 고치면 비트가 스레드에 답장할지 물어요. 확인하고 수정본 이미지를 넣은 뒤 직접 보내요'],
+'f5.b3':['Token Slack/Notion nằm trong Keychain của Mac; dữ liệu tự sao lưu mỗi ngày (giữ 14 ngày, không kèm token)','Slack/Notion tokens live in the Mac Keychain; your data is backed up daily (14 days kept, tokens never included)','Slack·Notion 토큰은 Mac 키체인에 저장되고, 데이터는 매일 백업돼요(14일 보관, 토큰 제외)'],
+'f5.win':['Một ngày với Bit','A day with Bit','비트와 함께하는 하루'],
+'tl1.t':['Mở máy','Open your Mac','Mac 열기'],
+'tl1.d':['“Hôm nay mình sẽ làm gì?” — Bit xem Slack & Notion trước rồi mới hỏi','“What are we doing today?” — Bit checks Slack & Notion before asking','“오늘은 뭘 할까요?” — 비트가 먼저 Slack·Notion을 확인해요'],
+'tl2.t':['Trong ngày','During the day','하루 동안'],
+'tl2.d':['Feedback mới hiện ngay; ⌥Space để thêm việc; đang họp thì Bit im lặng','New feedback shows up right away; ⌥Space to add a task; Bit stays quiet in meetings','새 피드백은 바로 표시; ⌥Space로 할 일 추가; 회의 중엔 조용히'],
+'tl3.t':['Xong một feedback','A feedback is done','피드백 하나 완료'],
+'tl3.d':['Bit ăn mừng và gợi ý báo lại trong thread Slack','Bit celebrates and offers to reply in the Slack thread','비트가 축하하고 Slack 스레드 답장을 제안해요'],
+'tl4.t':['Tổng kết','Wrap-up','하루 정리'],
+'tl4.d':['Tích nốt, chuyển phần dở sang ngày mai, mở daily report','Tick the rest, move leftovers to tomorrow, open the daily report','남은 걸 체크하고, 내일로 옮기고, 데일리 리포트 열기'],
+'tl5.t':['Thứ Sáu','Friday','금요일'],
+'tl5.d':['Tổng kết 7 ngày qua','A summary of the last 7 days','최근 7일 요약'],
+'nav.problem':['Vấn đề','Problem','문제'],
+'nav.solution':['Giải pháp','Solution','솔루션'],
+'nav.benefits':['Lợi ích','Benefits','기대 효과'],
+'nav.limits':['Giới hạn','Limitations','한계'],
+'nav.cta':['Mở Checkbit','Open Checkbit','Checkbit 열기'],
+'hero.eyebrow':['Checklist cá nhân từ feedback Slack & Notion','Your personal checklist from Slack & Notion feedback','Slack·Notion 피드백으로 만드는 개인 체크리스트'],
+'hero.title':['Feedback đến,<br><span>checklist</span> sẵn sàng.','Feedback in.<br><span>Checklist</span> out.','피드백이 오면,<br><span>체크리스트</span>가 준비돼요.'],
+
+'hero.cta2':['Xem cách hoạt động','See how it works','작동 방식 보기'],
+'chip.1':['Slack & Notion → checklist','Slack & Notion → checklist','Slack·Notion → 체크리스트'],
+'chip.2':['Bit trên màn hình Mac','Bit on your Mac screen','Mac 화면 위의 비트'],
+'chip.3':['Hỏi việc mỗi sáng','A plan every morning','매일 아침 계획'],
+'chip.4':['Tổng kết 17:30','Wrap-up at 17:30','17:30 하루 정리'],
+'chip.5':['Việt · English · 한국어','Việt · English · 한국어','Việt · English · 한국어'],
+'hero.note':['Công cụ cá nhân để xử lý feedback của chính bạn — không phải phần mềm giao việc cho nhóm.','A personal tool for working through your own feedback — not a team task-assignment app.','내 피드백을 처리하기 위한 개인용 도구예요. 팀 업무 배정 앱이 아닙니다.'],
+'m.msg':['feedback màn shop nhé:','feedback on the shop screen:','상점 화면 피드백이에요:'],
+'m.i1':['Đổi màu nút Mua sang xanh','Make the Buy button green','구매 버튼을 초록색으로'],
+'m.i2':['Giá tiền to hơn','Bigger price text','가격 글자 크게'],
+'m.i3':['Bỏ viền icon coin','Remove the coin icon outline','코인 아이콘 테두리 제거'],
+'m.new':['Mới','New','새 피드백'],
+'m.med':['Vừa','Medium','보통'],
+'m.title':['Feedback màn shop','Shop screen feedback','상점 화면 피드백'],
+'m.from':['từ Lan (PM)','from Lan (PM)','Lan (PM) 님'],
+'m.today':['Hôm nay','Today','오늘'],
+'m.notiT':['Bit: 1 feedback mới từ Slack','Bit: 1 new feedback from Slack','비트: Slack 새 피드백 1개'],
+'m.notiB':['Lan (PM): Feedback màn shop (3 mục)','Lan (PM): Shop screen feedback (3 items)','Lan (PM): 상점 화면 피드백 (항목 3개)'],
+
+'prob.kicker':['Vấn đề','The problem','문제'],
+'prob.title':['Feedback thì nhiều, mà nằm rải rác khắp nơi.','Plenty of feedback — scattered everywhere.','피드백은 많은데, 여기저기 흩어져 있어요.'],
+'prob.sub':['Với người nhận feedback mỗi ngày — artist, designer, developer — cách theo dõi quen thuộc thường gặp những vấn đề này.','For people who get feedback every day — artists, designers, developers — the usual way of keeping track runs into these problems.','매일 피드백을 받는 아티스트, 디자이너, 개발자에게 익숙한 관리 방식은 이런 문제가 있어요.'],
+'sc.1':['đổi màu nút Mua giúp nhé','please change the Buy button color','구매 버튼 색 좀 바꿔 주세요'],
+'sc.dm':['Tin nhắn riêng','Direct message','개인 메시지'],
+'sc.2':['icon pizza bị mờ trên iPhone SE','pizza icon is blurry on iPhone SE','iPhone SE에서 피자 아이콘이 흐려요'],
+'sc.thread':['Trả lời trong thread','Thread reply','스레드 답글'],
+'sc.3':['à thêm: căn giữa tiêu đề','oh, also: center the title','아, 그리고 제목 가운데 정렬'],
+'p1.t':['Rải rác nhiều kênh','Spread across channels','여러 채널에 분산'],
+'p1.d':['Feedback đến từ kênh nhóm, thread và tin nhắn riêng. Kéo lên tìm lại mất thời gian và dễ sót.','Feedback arrives in team channels, threads and DMs. Scrolling back to find it takes time, and things slip through.','피드백이 팀 채널, 스레드, DM으로 들어와요. 다시 찾으려면 스크롤해야 하고 놓치기 쉬워요.'],
+'p2.t':['Phải tự chép lại','Copied by hand','직접 옮겨 적기'],
+'p2.d':['Mỗi lần có feedback lại phải copy vào ghi chú và chụp lại ảnh cần sửa — thủ công và dễ quên.','Each new comment has to be copied into notes and its screenshots saved by hand — tedious and easy to forget.','피드백이 올 때마다 메모에 복사하고 수정할 이미지를 저장해야 해요. 번거롭고 잊기 쉬워요.'],
+'p3.t':['Một tin, nhiều việc','One message, many fixes','메시지 하나, 수정 여러 개'],
+'p3.d':['Một tin nhắn thường có nhiều mục cần sửa, cộng thêm phần bổ sung trong thread. Khó biết mục nào đã xong.','One message often holds several fixes, plus follow-ups in the thread. Hard to tell which ones are done.','메시지 하나에 수정 사항이 여러 개 있고 스레드에 추가 내용도 붙어요. 무엇을 끝냈는지 알기 어려워요.'],
+'p4.t':['Report cuối ngày theo trí nhớ','End-of-day reports from memory','기억에 의존하는 퇴근 전 리포트'],
+'p4.d':['Đến giờ báo cáo lại phải nhớ xem hôm nay đã làm gì và gõ lại từ đầu.','At report time you have to recall what you did today and type it all out again.','리포트 시간이 되면 오늘 한 일을 떠올리며 처음부터 다시 써야 해요.'],
+
+'flow.kicker':['Từ vấn đề đến kết quả','From problem to outcome','문제에서 결과까지'],
+'flow.title':['Checkbit đứng giữa Slack, Notion và công việc của bạn.','Checkbit sits between Slack, Notion and your work.','Checkbit은 Slack·Notion과 내 업무 사이에 있어요.'],
+'flow.sub':['Feedback đi vào và được tách thành checklist. Bit hỏi việc mỗi sáng, nhắc trong ngày và tổng kết khi hết ngày.','Feedback comes in and becomes a checklist. Bit asks for your plan each morning, reminds you during the day and wraps up at the end.','피드백이 들어오면 체크리스트가 돼요. 비트는 아침마다 계획을 묻고, 하루 동안 챙기고, 하루가 끝나면 정리해요.'],
+'flow.p':['Vấn đề','Problem','문제'],
+'flow.p1':['Feedback rải rác nhiều kênh','Feedback scattered across channels','여러 채널에 흩어진 피드백'],
+'flow.p2':['Chép tay vào ghi chú','Copied into notes by hand','손으로 메모에 옮겨 적기'],
+'flow.p3':['Dễ sót mục cần sửa','Fixes easily missed','놓치기 쉬운 수정 사항'],
+'flow.p4':['Report viết lại từ đầu','Reports rewritten from scratch','처음부터 다시 쓰는 리포트'],
+'flow.s':['Giải pháp · Checkbit','Solution · Checkbit','솔루션 · Checkbit'],
+'flow.s1':['Tự đọc feedback từ Slack & Notion','Reads your Slack & Notion feedback','Slack·Notion 피드백을 자동으로 읽기'],
+'flow.s2':['Tách thành checklist từng mục','Splits it into checklist items','항목별 체크리스트로 분리'],
+'flow.s3':['Bit hỏi việc mỗi sáng & nhắc lại','Bit asks each morning & reminds you','비트가 아침마다 묻고 다시 알려 줌'],
+'flow.s4':['Tổng kết & daily report 17:30','Wrap-up & daily report at 17:30','17:30 정리 & 데일리 리포트'],
+'flow.b':['Lợi ích kỳ vọng','Expected benefits','기대 효과'],
+'flow.b1':['Mọi feedback ở một chỗ','All feedback in one place','모든 피드백을 한곳에'],
+'flow.b2':['Bớt việc chép tay','Less copying by hand','손으로 옮기는 일 감소'],
+'flow.b3':['Thấy rõ tiến độ từng việc','Clear progress per task','할 일별 진행 상황 한눈에'],
+'flow.b4':['Report có sẵn, việc dở chuyển sang mai','Report ready, leftovers moved to tomorrow','리포트 준비, 남은 일은 내일로'],
+
+'sol.kicker':['Giải pháp','The solution','솔루션'],
+'sol.title':['Mọi thứ để xử lý feedback, trong một màn hình.','Everything for working through feedback, on one screen.','피드백 처리에 필요한 모든 것을 한 화면에.'],
+'sol.sub':['Các hình minh hoạ dưới đây dựng lại giao diện thật của Checkbit.','The illustrations below recreate Checkbit’s actual screens.','아래 그림은 Checkbit의 실제 화면을 재현한 것이에요.'],
+'f1.tag':['Tự động lấy feedback','Auto-capture from Slack','Slack 자동 수집'],
+'f1.t':['Feedback Slack & Notion tự thành thẻ việc có checklist','Slack & Notion feedback turns into task cards with checklists','Slack·Notion 피드백이 체크리스트 카드로'],
+'f1.d':['Kết nối Slack bằng token, rồi chọn đúng những kênh được đọc. Mặc định Checkbit chỉ lấy tin gửi cho bạn (có @nhắc bạn, tin nhắn riêng hoặc nhóm chat riêng, trả lời trong thread của bạn) và có từ khoá feedback hoặc ảnh. Với Notion, chọn trang hoặc database chứa feedback: mỗi ô to-do là một mục checklist.','Connect Slack with a token, then pick exactly which channels may be read. By default Checkbit only takes messages meant for you (@mentions, direct or group DMs, replies in your threads) that contain a feedback keyword or an image. For Notion, pick the pages or databases that hold feedback: every to-do becomes a checklist item.','Slack 토큰으로 연결한 뒤 읽어도 되는 채널만 고르세요. 기본 설정에서 Checkbit은 나를 @멘션한 메시지, 개인·그룹 메시지, 내 스레드의 답글처럼 나에게 온 메시지 중 피드백 키워드나 이미지가 있는 것만 가져와요. Notion은 피드백이 있는 페이지나 데이터베이스를 고르면 할 일(to-do)마다 체크리스트 항목이 돼요.'],
+'f1.b1':['Mỗi dòng hoặc gạch đầu dòng thành một mục checklist','Each line or bullet becomes a checklist item','각 줄이나 글머리 기호가 체크리스트 항목이 돼요'],
+'f1.b2':['Trả lời trong thread được thêm vào thẻ gốc; câu kiểu “ok, cảm ơn” bị bỏ qua','Thread replies are added to the original card; replies like “ok, thanks” are skipped','스레드 답글은 원래 카드에 추가되고, “네, 감사합니다” 같은 답은 건너뛰어요'],
+'f1.b3':['Ảnh đính kèm được lưu vào thẻ (hoặc giữ link nếu Slack chặn tải)','Attached images are saved to the card (or kept as a link if Slack blocks the download)','첨부 이미지는 카드에 저장돼요 (Slack이 막으면 링크로 남아요)'],
+'f1.b4':['Tự kiểm tra mỗi 3 phút, kể cả khi tab ở nền; đoán hạn chót (“mai”) và độ ưu tiên (“gấp”)','Checks every 3 minutes, even in a background tab; guesses due dates (“tomorrow”) and priority (“urgent”)','백그라운드 탭에서도 3분마다 확인하고, 마감일(“내일”)과 우선순위(“긴급”)를 추정해요'],
+'f1.b5':['Notion hai chiều: tích ở Checkbit thì ô trong Notion cũng được tích, và ngược lại; lọc theo mục, ví dụ “Art Feedback”','Two-way Notion: tick in Checkbit and the Notion box is ticked too, and the other way round; filter by section, e.g. “Art Feedback”','Notion 양방향: Checkbit에서 체크하면 Notion도 체크되고 반대도 마찬가지예요. “Art Feedback”처럼 섹션으로 거를 수 있어요'],
+'f1.win':['Cài đặt Slack','Slack settings','Slack 설정'],
+'f1.connect':['Kết nối & tải nhóm','Connect & load groups','연결 및 그룹 불러오기'],
+'f1.s1':['Kết nối Slack','Connect Slack','Slack 연결'],
+'f1.s2':['Chọn nhóm cho phép lấy feedback','Choose groups to read feedback from','피드백을 가져올 그룹 선택'],
+'f1.s3':['Cách nhận diện feedback','How feedback is detected','피드백 인식 방법'],
+'f1.dm':['💬 Tin nhắn riêng','💬 Direct message','💬 개인 메시지'],
+'f1.pub':['# Công khai','# Public','# 공개'],
+'f1.only':['Chỉ lấy feedback gửi cho tôi','Only feedback sent to me','나에게 온 피드백만'],
+'f1.cardT':['Icon pizza bị mờ','Blurry pizza icon','흐린 피자 아이콘'],
+'f1.ci1':['Export lại icon @2x','Re-export the icon @2x','아이콘 @2x로 다시 내보내기'],
+'f1.ci2':['Kiểm tra trên iPhone SE','Check on iPhone SE','iPhone SE에서 확인'],
+'f1.from':['từ Huy (Dev)','from Huy (Dev)','Huy (Dev) 님'],
+
+'f2.tag':['Bảng checklist','Checklist board','체크리스트 보드'],
+'f2.t':['Tích từng mục, trạng thái tự đổi','Tick items off — the status updates itself','항목을 체크하면 상태가 알아서 바뀌어요'],
+'f2.d':['Ba cột To Do, In Progress, Done. Mỗi thẻ cho biết feedback của ai, hạn chót, độ ưu tiên và tiến độ checklist. Tích một mục, thẻ sang In Progress; tích hết, thẻ sang Done.',
+  'Three columns: To Do, In Progress, Done. Each card shows who the feedback is from, the due date, priority and checklist progress. Tick one item and the card moves to In Progress; tick them all and it moves to Done.',
+  '할 일, 진행 중, 완료의 세 열로 구성돼요. 각 카드에는 피드백을 보낸 사람, 마감일, 우선순위, 체크리스트 진행률이 표시돼요. 하나를 체크하면 진행 중으로, 모두 체크하면 완료로 이동해요.'],
+'f2.b1':['Kéo thả thẻ giữa các cột, hoặc đổi trạng thái ngay trên thẻ','Drag cards between columns, or change status right on the card','카드를 열 사이로 끌어 옮기거나 카드에서 바로 상태 변경'],
+'f2.b2':['Nhãn “Mới” và số đỏ cho feedback chưa xem','A “New” tag and red count for unread feedback','확인하지 않은 피드백에 “새 피드백” 태그와 빨간 숫자'],
+'f2.b3':['Xem theo dự án, “Việc hôm nay” hoặc “Feedback từ Slack”','View by project, “Today” or “Slack feedback”','프로젝트별, “오늘 할 일”, “Slack 피드백”으로 보기'],
+'f2.b4':['Tìm theo tên việc, người gửi, nội dung và mục checklist','Search by task name, sender, content and checklist items','할 일 이름, 보낸 사람, 내용, 체크리스트 항목으로 검색'],
+'f2.b5':['Kéo thả, dán (⌘V) hoặc chọn ảnh cần sửa vào thẻ','Add images of what needs fixing to a card: drag & drop, paste (⌘V) or choose a file','수정할 이미지를 드롭, 붙여넣기(⌘V) 또는 선택해서 카드에 추가'],
+'f2.hint':['👇 Thử tích các ô trong bảng bên cạnh','👇 Try ticking the boxes on the board','👇 옆 보드의 체크박스를 눌러 보세요'],
+'d.today':['Việc hôm nay','Today','오늘 할 일'],
+'d.slack':['Feedback từ Slack','Slack feedback','Slack 피드백'],
+'d.report':['Daily report','Daily report','데일리 리포트'],
+'d.projects':['Dự án','Project','프로젝트'],
+'d.fetch':['Lấy feedback Slack','Fetch Slack feedback','Slack 피드백 가져오기'],
+'d.add':['+ Thêm việc','+ Add task','+ 할 일 추가'],
+'d.search':['Tìm việc, người gửi…','Search tasks, senders…','할 일, 보낸 사람 검색…'],
+'d.reset':['↺ Làm lại','↺ Reset','↺ 다시 하기'],
+'d.todo':['To Do','To Do','할 일'],
+'d.prog':['In Progress','In Progress','진행 중'],
+'d.done':['Done','Done','완료'],
+'d.high':['Cao','High','높음'],
+'d.med':['Vừa','Medium','보통'],
+'d.low':['Thấp','Low','낮음'],
+'d.c1':['Feedback màn shop','Shop screen feedback','상점 화면 피드백'],
+'d.c2':['Icon pizza bị mờ','Blurry pizza icon','흐린 피자 아이콘'],
+'d.c3':['End card theo brand mới','End card for the new brand','새 브랜드 엔드 카드'],
+'d.c3a':['Thay logo mới','Swap in the new logo','새 로고로 교체'],
+'d.c3b':['Đổi CTA thành “Play now”','Change the CTA to “Play now”','CTA를 “Play now”로 변경'],
+'d.fromLan':['từ Lan (PM)','from Lan (PM)','Lan (PM) 님'],
+'d.fromHuy':['từ Huy (Dev)','from Huy (Dev)','Huy (Dev) 님'],
+'d.fromTrang':['từ Trang (Marketing)','from Trang (Marketing)','Trang (Marketing) 님'],
+'d.toastDone':['🎉 Xong hết checklist – chuyển sang Done','🎉 Checklist complete – moved to Done','🎉 체크리스트 완료 – 완료로 이동'],
+
+'f3.tag':['Trợ lý Bit','Bit the assistant','도우미 비트'],
+'f3.t':['Bit ngồi trên màn hình Mac, biết lúc nào nên nhắc','Bit sits on your Mac screen and knows when to speak up','Mac 화면 위의 비트, 알려 줄 때를 알아요'],
+'f3.d':['Trong Checkbit.app, Bit là một ô checkbox nhỏ màu bạc hà nổi trên mọi app, kéo sang màn hình nào cũng được. Bit chỉ biết app nào đang ở phía trước và bạn rời máy bao lâu, rồi báo feedback mới, nhắc việc và im lặng khi bạn cần tập trung.','In Checkbit.app, Bit is a small mint checkbox floating above every app, and you can drag it to any screen. Bit only knows which app is in front and how long you have been away, and uses that to announce new feedback, remind you of tasks and stay quiet when you need to focus.','Checkbit.app에서 비트는 모든 앱 위에 떠 있는 작은 민트색 체크박스이고, 어느 화면으로든 옮길 수 있어요. 비트는 앞에 있는 앱과 자리를 비운 시간만 알고, 그걸로 새 피드백을 알리고 할 일을 챙기며 집중할 때는 조용히 있어요.'],
+'f3.b1':['Báo feedback mới ngay trên màn hình, nhắc lại sau 15 phút nếu bạn chưa xem','Announces new feedback right on screen and reminds you again after 15 minutes if you haven’t looked','새 피드백을 화면에서 바로 알리고, 확인하지 않으면 15분 뒤 다시 알려요'],
+'f3.b2':['Đang mở Photoshop, Unity… Bit gợi ý 25 phút tập trung; ở Slack hay YouTube quá lâu thì nhắc nhẹ; quay lại máy thì chào bạn','In Photoshop, Unity and the like, Bit suggests a 25-minute focus session; it nudges you after a long stretch in Slack or YouTube and welcomes you back when you return','Photoshop·Unity 등을 열면 25분 집중을 제안하고, Slack이나 YouTube에 오래 있으면 살짝 알리고, 자리로 돌아오면 반겨 줘요'],
+'f3.b3':['⌥Space ở bất cứ app nào để thêm việc nhanh vào checklist hôm nay','⌥Space from any app to quick-add a task to today’s checklist','어느 앱에서든 ⌥Space로 오늘 체크리스트에 빠르게 추가'],
+'f3.b4':['Chế độ tập trung: Bit tự im khi bạn họp (Zoom, Meet, Teams), khi bật trên thanh menu, hoặc khi Focus của Mac bật qua Phím tắt','Focus mode: Bit goes quiet during meetings (Zoom, Meet, Teams), when you switch it on in the menu bar, or when a Mac Focus turns on via Shortcuts','집중 모드: 회의 중(Zoom·Meet·Teams), 메뉴 막대에서 켰을 때, 단축어로 Mac 집중 모드가 켜질 때 조용해져요'],
+'f3.b5':['Tự mở khi đăng nhập; mở nắp máy hay mở khoá là Bit hiện lên. Mắt pixel nhìn theo chuột, biểu cảm đổi theo tình huống','Opens at login and comes forward when you open the lid or unlock. Pixel eyes follow the cursor and the mood changes with the moment','로그인하면 자동으로 열리고, 덮개를 열거나 잠금을 풀면 앞으로 나와요. 픽셀 눈이 커서를 따라가고 표정이 바뀌어요'],
+'f3.hint':['👆 Rê chuột vào Bit, bấm vào Bit, hoặc chọn một tình huống','👆 Hover over Bit, click it, or pick a situation','👆 비트에 마우스를 올리거나 클릭하거나 상황을 골라 보세요'],
+'tic.name':['Bit','Bit','비트'],
+'tic.m0':['Mỗi sáng','Every morning','매일 아침'],
+'tic.m1':['Feedback mới','New feedback','새 피드백'],
+'tic.m2':['Quá hạn','Overdue','기한 초과'],
+'tic.m3':['Xong việc','Task done','완료'],
+'tic.l0':['Chào buổi sáng! ☀️ <b>Hôm nay mình sẽ làm gì?</b> Slack và Notion không có feedback mới — ghi việc cần làm, mình làm thành checklist nhé ✍️','Good morning! ☀️ <b>What are we doing today?</b> No new feedback on Slack or Notion — write down your tasks and I’ll turn them into a checklist ✍️','좋은 아침이에요! ☀️ <b>오늘은 뭘 할까요?</b> Slack과 Notion에 새 피드백은 없어요 — 할 일을 적어 주면 체크리스트로 만들게요 ✍️'],
+'tic.l1':['Có <b>1 feedback mới</b> từ Slack! Mình đã ghi thành checklist cần sửa rồi 📥<br>• <b>Lan (PM)</b>: Feedback màn shop (3 mục)','<b>1 new feedback</b> from Slack! I’ve turned it into a checklist of fixes 📥<br>• <b>Lan (PM)</b>: Shop screen feedback (3 items)','Slack에서 <b>새 피드백 1개</b>! 수정 체크리스트로 정리했어요 📥<br>• <b>Lan (PM)</b>: 상점 화면 피드백 (항목 3개)'],
+'tic.l2':['Ơ… <b>“Icon pizza bị mờ”</b> quá hạn rồi đó 😟 Mình làm ngay nhé?','Uh-oh… <b>“Blurry pizza icon”</b> is overdue 😟 Shall we do it now?','어… <b>“흐린 피자 아이콘”</b> 기한이 지났어요 😟 지금 할까요?'],
+'tic.l3':['Xong <b>“{task}”</b> rồi! 🎉 Còn <b>{n} việc</b> hôm nay thôi.','<b>“{task}”</b> is done! 🎉 Only <b>{n} task(s)</b> left today.','<b>“{task}”</b> 완료! 🎉 오늘 <b>{n}개</b>만 남았어요.'],
+'tic.l3z':['Xong <b>“{task}”</b> rồi! 🎉 Hết sạch việc hôm nay, nghỉ ngơi xíu nhé ☕','<b>“{task}”</b> is done! 🎉 Today’s list is clear – take a break ☕','<b>“{task}”</b> 완료! 🎉 오늘 할 일 끝! 잠깐 쉬어요 ☕'],
+'tic.a.next':['Mở việc tiếp theo','Open next task','다음 할 일 열기'],
+'tic.a.focus':['Tập trung 25 phút','Focus 25 min','25분 집중'],
+'tic.a.view':['Xem ngay','View now','지금 보기'],
+'tic.a.later':['Nhắc lại sau 15 phút','Remind me in 15 min','15분 후 다시 알림'],
+
+'f4.tag':['Daily report','Daily report','데일리 리포트'],
+'f4.t':['Cuối ngày: tổng kết, chuyển việc dở và soạn sẵn report','End of day: wrap up, move leftovers and draft the report','하루 끝: 정리하고, 남은 일을 옮기고, 리포트 초안까지'],
+
+'f4.b1':['Tính cả từng mục checklist đã tích trong ngày','Counts each checklist item you ticked today','오늘 체크한 체크리스트 항목까지 포함'],
+'f4.b2':['Gửi lên kênh Slack đã chọn, kèm ảnh','Send to a chosen Slack channel, with images','선택한 Slack 채널로 이미지와 함께 전송'],
+'f4.b3':['Gửi vào trang Notion (qua proxy của bạn) hoặc copy Markdown để dán','Send to a Notion page (through your own proxy) or copy Markdown to paste','Notion 페이지로 전송(개인 프록시 사용)하거나 Markdown으로 복사'],
+'f4.b4':['Thứ Sáu có tổng kết tuần: việc đã xong, feedback đã xử lý, ngày năng suất nhất, thời gian trong các app','Fridays bring a weekly summary: tasks done, feedback handled, your best day and time spent in apps','금요일에는 주간 요약: 끝낸 일, 처리한 피드백, 가장 생산적인 날, 앱 사용 시간'],
+'f4.date':['Thứ Năm','Thursday','목요일'],
+'f4.status':['Hoàn thành <b>3 việc</b> · tự tổng hợp lúc 17:30 (1 việc + 2 mục checklist từ bảng)','<b>3 completed</b> · compiled at 17:30 (1 tasks + 2 checklist items from the board)','<b>3개 완료</b> · 17:30에 자동 작성 (보드의 할 일 1개 + 체크리스트 항목 2개)'],
+'f4.done':['✅ Đã hoàn thành','✅ Completed','✅ 완료한 일'],
+'f4.doneV':['End card theo brand mới – feedback của Trang<br>Icon pizza bị mờ: Export lại icon @2x<br>Feedback màn shop: Giá tiền to hơn','End card for the new brand – feedback from Trang<br>Blurry pizza icon: Re-export the icon @2x<br>Shop screen feedback: Bigger price text','새 브랜드 엔드 카드 – Trang 님의 피드백<br>흐린 피자 아이콘: 아이콘 @2x로 다시 내보내기<br>상점 화면 피드백: 가격 글자 크게'],
+'f4.prog':['🔄 Đang làm','🔄 In progress','🔄 진행 중'],
+'f4.progV':['Feedback màn shop (1/3)<br>Icon pizza bị mờ (1/2)','Shop screen feedback (1/3)<br>Blurry pizza icon (1/2)','상점 화면 피드백 (1/3)<br>흐린 피자 아이콘 (1/2)'],
+'f4.plan':['📅 Kế hoạch ngày mai','📅 Plan for tomorrow','📅 내일 계획'],
+'f4.planV':['Hiệu ứng thu hoạch lúa (0/2)','Wheat harvest effect (0/2)','밀 수확 효과 (0/2)'],
+'f4.copy':['Copy cho Notion','Copy for Notion','Notion용 복사'],
+'f4.notion':['Gửi Notion','Send to Notion','Notion으로 보내기'],
+'f4.slack':['Gửi Slack','Send to Slack','Slack으로 보내기'],
+'f4.clock':['Bit mở report','Bit opens the report','비트가 리포트를 열어요'],
+
+'more.t':['Và những điều nhỏ giúp mỗi ngày dễ chịu hơn','And small things that make every day easier','하루를 더 편하게 만드는 작은 기능들'],
+'m1.t':['Theme sáng, tối & 10 màu nhấn','Light, dark & 10 accent colors','라이트·다크 & 10가지 강조 색상'],
+'m1.d':['Sáng, Tối hoặc theo hệ thống; màu mặc định là xanh bạc hà, hoặc chọn màu khác. Thử bấm bên dưới:','Light, Dark or follow the system; mint by default, or pick another accent. Try it below:','라이트, 다크 또는 시스템 설정을 따르고, 기본 민트색 대신 다른 강조 색상을 고를 수 있어요. 아래에서 눌러 보세요:'],
+'m1.light':['Sáng','Light','라이트'],'m1.dark':['Tối','Dark','다크'],'m1.sys':['Hệ thống','System','시스템'],
+'m2.t':['Ba ngôn ngữ','Three languages','3개 언어'],
+'m2.d':['Giao diện, Bit, thông báo và daily report đều có tiếng Việt, English và 한국어. Nhận diện được feedback viết bằng cả ba thứ tiếng.','The interface, Bit, notifications and daily report come in Vietnamese, English and Korean. Feedback written in any of the three is recognised.','인터페이스, 비트, 알림, 데일리 리포트를 베트남어, 영어, 한국어로 제공해요. 세 언어로 쓴 피드백을 모두 인식해요.'],
+'m3.t':['App Mac & bản web','Mac app & web version','Mac 앱 & 웹 버전'],
+'m3.d':['Checkbit.app chạy nền trên Mac (macOS 13 trở lên) với Bit nổi trên màn hình. Cùng giao diện đó cũng là một file index.html mở bằng trình duyệt, không cần server.','Checkbit.app runs in the background on your Mac (macOS 13 or later) with Bit floating on screen. The same interface is also a single index.html you can open in a browser, no server needed.','Checkbit.app은 Mac(macOS 13 이상)에서 백그라운드로 실행되고 비트가 화면에 떠 있어요. 같은 화면을 브라우저에서 여는 index.html 파일 하나로도 쓸 수 있고 서버는 필요 없어요.'],
+'m4.t':['Dán chat khi offline','Paste chats offline','오프라인 대화 붙여넣기'],
+'m4.d':['Copy đoạn chat từ Slack và dán vào: mỗi người gửi thành một thẻ, mỗi dòng feedback thành một mục.','Copy a chat from Slack and paste it in: each sender becomes a card, each feedback line an item.','Slack 대화를 복사해 붙여 넣으면 보낸 사람마다 카드 하나, 피드백 줄마다 항목 하나가 만들어져요.'],
+'m5.t':['Tìm nhanh & nhiều dự án','Quick search & multiple projects','빠른 검색 & 여러 프로젝트'],
+'m5.d':['Chia việc theo dự án trên thanh lọc ở đầu trang; mỗi nhóm Slack đổ vào dự án bạn chọn. Tìm theo tên, người gửi hoặc nội dung.','Split work into projects in the filter bar at the top; each Slack group feeds the project you choose. Search by name, sender or content.','상단 필터 바에서 프로젝트별로 나누고, 각 Slack 그룹을 원하는 프로젝트에 연결해요. 이름, 보낸 사람, 내용으로 검색해요.'],
+'m6.t':['Phím tắt & kéo thả','Shortcuts & drag-and-drop','단축키 & 드래그 앤 드롭'],
+'m6.d':['⌥Space để thêm việc từ bất cứ app nào, N để thêm việc trong bảng, Esc để đóng; kéo thẻ giữa các cột; dán nhiều dòng để thêm nhiều mục một lúc.','⌥Space adds a task from any app, N adds one on the board, Esc closes; drag cards between columns; paste several lines to add several items at once.','어느 앱에서든 ⌥Space로 추가, 보드에서는 N, 닫기는 Esc; 카드를 열 사이로 끌고, 여러 줄을 붙여 넣어 한 번에 여러 항목을 추가해요.'],
+
+'how.kicker':['Cách dùng','How to use it','사용 방법'],
+'how.t':['Bắt đầu trong 4 bước','Get started in 4 steps','4단계로 시작하기'],
+'s1.t':['Mở Checkbit.app','Open Checkbit.app','Checkbit.app 열기'],
+'s1.d':['App tự mở mỗi lần đăng nhập. Bit hiện ở góc màn hình; bấm dấu ✓ trên thanh menu để mở bảng việc.','The app opens every time you log in. Bit appears in a corner; click the ✓ in the menu bar to open the board.','로그인할 때마다 앱이 열려요. 비트가 화면 구석에 나타나고, 메뉴 막대의 ✓를 누르면 보드가 열려요.'],
+'s2.t':['Kết nối Slack & Notion','Connect Slack & Notion','Slack·Notion 연결'],
+'s2.d':['Dán Slack token (xoxp-…) và chọn kênh; dán Notion token và chọn trang feedback. Token được cất vào Keychain.','Paste a Slack token (xoxp-…) and pick channels; paste a Notion token and pick the feedback pages. Tokens go into the Keychain.','Slack 토큰(xoxp-…)을 붙여 넣고 채널을 고른 뒤, Notion 토큰을 붙여 넣고 피드백 페이지를 고르세요. 토큰은 키체인에 저장돼요.'],
+'s3.t':['Trả lời Bit mỗi sáng','Answer Bit each morning','매일 아침 비트에게 답하기'],
+'s3.d':['Xem feedback mới hoặc ghi checklist trong ngày; tích từng mục khi sửa xong.','Review new feedback or write today’s checklist; tick each item as you fix it.','새 피드백을 보거나 오늘 체크리스트를 적고, 고칠 때마다 체크해요.'],
+'s4.t':['Tổng kết & gửi report','Wrap up & send the report','정리하고 리포트 보내기'],
+'s4.d':['17:30 Bit tổng kết, chuyển việc dở sang mai và mở report đã soạn sẵn để gửi Slack hoặc Notion.','At 17:30 Bit wraps up, moves leftovers to tomorrow and opens the drafted report to send to Slack or Notion.','17:30에 비트가 하루를 정리하고, 남은 일을 내일로 옮기고, 준비된 리포트를 열어 Slack이나 Notion으로 보내요.'],
+
+'ben.kicker':['Lợi ích kỳ vọng','Expected benefits','기대 효과'],
+'ben.t':['Dành thời gian để sửa, không phải để ghi chép.','Spend your time fixing, not note-taking.','기록이 아니라 수정에 시간을 쓰세요.'],
+'ben.sub':['Những thay đổi mà các tính năng hiện có hướng tới trong công việc hằng ngày.','The day-to-day improvements the current features are designed to bring.','현재 기능이 일상 업무에서 목표로 하는 개선점이에요.'],
+'b1.t':['Một nơi cho mọi feedback','One place for all feedback','모든 피드백을 한곳에'],
+'b1.d':['Feedback từ kênh Slack, thread, tin nhắn riêng và trang Notion nằm chung một bảng, kèm link về chỗ gốc.','Feedback from Slack channels, threads, DMs and Notion pages sits on one board, with links back to the source.','Slack 채널·스레드·개인 메시지와 Notion 페이지의 피드백이 원본 링크와 함께 한 보드에 모여요.'],
+'b2.t':['Bớt việc chép tay','Less copying by hand','손으로 옮기는 일 감소'],
+'b2.d':['Nội dung, người gửi, ảnh và hạn chót được ghi tự động khi đồng bộ.','Content, sender, images and due date are recorded automatically when syncing.','동기화할 때 내용, 보낸 사람, 이미지, 마감일이 자동으로 기록돼요.'],
+'b3.t':['Ít bỏ sót hơn','Fewer things missed','놓치는 일 감소'],
+'b3.d':['Nhãn “Mới”, huy hiệu trên Bit và lời nhắc lặp lại cho đến khi bạn xem.','A “New” tag, a badge on Bit and repeated reminders until you look.','“새 피드백” 태그, 비트의 배지, 확인할 때까지 반복되는 알림.'],
+'b4.t':['Tiến độ rõ ràng','Visible progress','한눈에 보이는 진행 상황'],
+'b4.d':['Thanh tiến độ checklist và trạng thái tự cập nhật cho từng feedback.','A checklist progress bar and an automatically updated status for every piece of feedback.','피드백마다 체크리스트 진행 막대와 자동으로 바뀌는 상태.'],
+'b5.t':['Report nhanh hơn','Faster reports','더 빠른 리포트'],
+'b5.d':['Bản nháp được dựng từ những gì bạn thực sự đã tích trong ngày.','The draft is built from what you actually ticked off today.','오늘 실제로 체크한 내용으로 초안이 만들어져요.'],
+'b6.t':['Tập trung hơn','More focus','더 높은 집중'],
+'b6.d':['Hẹn giờ 25 phút, chế độ tập trung khi họp, và lời nhắc nhẹ đúng lúc của Bit.','A 25-minute timer, focus mode during meetings and Bit’s well-timed gentle nudges.','25분 타이머, 회의 중 집중 모드, 그리고 때맞춘 비트의 가벼운 알림.'],
+'ben.note':['Đây là lợi ích kỳ vọng dựa trên tính năng hiện có — chưa có số liệu đo lường thực tế.','These are expected benefits based on current features — there are no real-world measurements yet.','현재 기능을 바탕으로 한 기대 효과이며, 실제 측정 데이터는 아직 없어요.'],
+
+'lim.kicker':['Minh bạch','Transparency','투명성'],
+'lim.t':['Giới hạn hiện tại & những gì cần để vận hành thật','Current limitations & what real use requires','현재 한계와 실제 운영에 필요한 것'],
+'lim.sub':['Checkbit vẫn đang được hoàn thiện. Đây là những điểm chưa làm được và những gì cần chuẩn bị.','Checkbit is still being refined. Here is what it can’t do yet and what you need to prepare.','Checkbit은 아직 다듬는 중이에요. 아직 못 하는 것과 준비할 것을 정리했어요.'],
+'l1.t':['Mới chạy thật được ít ngày','Only a few days of real use','실사용은 아직 며칠뿐'],
+'l1.d':['Đã kết nối Slack và Notion thật, đồng bộ không lỗi, nhưng chưa có feedback mới nào đi qua trọn quy trình; gửi trả lời lên Slack và phím ⌥Space chưa được thử với dữ liệu thật.','Real Slack and Notion are connected and sync without errors, but no new feedback has gone through the whole flow yet; Slack replies and ⌥Space have not been tried with real data.','실제 Slack·Notion에 연결돼 오류 없이 동기화되지만, 새 피드백이 전체 흐름을 거친 적은 아직 없어요. Slack 답장과 ⌥Space는 실제 데이터로 시험하지 않았어요.'],
+'l2.t':['Dữ liệu ở một máy','Data on one machine','데이터는 한 기기에만'],
+'l2.d':['App sao lưu mỗi ngày vào Documents (giữ 14 ngày) nhưng chưa đồng bộ nhiều máy; bản web và app không chia sẻ dữ liệu, chuyển qua lại bằng Xuất / Nhập. Ảnh trong thẻ chiếm chỗ, bộ nhớ đầy thì cần xoá bớt.','The app backs up daily to Documents (14 days kept) but there is no multi-device sync; the web version and the app don’t share data — move it with Export / Import. Card images take space, so delete some when storage is full.','앱은 매일 문서 폴더에 백업(14일 보관)하지만 기기 간 동기화는 없어요. 웹 버전과 앱은 데이터를 공유하지 않아 내보내기/가져오기로 옮겨요. 카드 이미지가 공간을 차지하니 가득 차면 일부 지워야 해요.'],
+'l3.t':['Chỉ có trên Mac','Mac only','Mac 전용'],
+'l3.d':['Checkbit.app chỉ chạy trên macOS 13 trở lên. Bản web vẫn cần mở tab để tự kiểm tra Slack/Notion và nhắc report.','Checkbit.app only runs on macOS 13 or later. The web version still needs its tab open to check Slack/Notion and remind you about the report.','Checkbit.app은 macOS 13 이상에서만 실행돼요. 웹 버전은 Slack·Notion 확인과 리포트 알림을 위해 탭을 열어 둬야 해요.'],
+'l4.t':['Nhận diện bằng từ khoá','Keyword-based detection','키워드 기반 인식'],
+'l4.d':['Không dùng AI: có thể lấy nhầm tin chỉ tình cờ chứa từ khoá, hoặc bỏ sót tin không có từ khoá; tách mục theo dòng và gạch đầu dòng.','No AI: it can pick up messages that merely contain a keyword, or miss ones that have none; items are split by lines and bullets.','AI를 쓰지 않아 키워드가 우연히 들어간 메시지를 잘못 가져오거나, 키워드가 없는 메시지를 놓칠 수 있어요. 항목은 줄과 글머리 기호로 나눠요.'],
+'l5.t':['Token trên bản web','Tokens in the web version','웹 버전의 토큰'],
+'l5.d':['Trong app, token nằm trong Keychain. Bản web vẫn lưu token không mã hoá trong trình duyệt — chỉ nên dùng trên máy cá nhân.','In the app, tokens live in the Keychain. The web version still stores them unencrypted in the browser — use it only on a personal machine.','앱에서는 토큰이 키체인에 있어요. 웹 버전은 여전히 브라우저에 암호화 없이 저장하니 개인 기기에서만 쓰세요.'],
+'l6.t':['Ảnh Slack & Notion','Slack images & Notion','Slack 이미지 & Notion'],
+'l6.d':['Ảnh riêng tư trên Slack có thể không tải được (giữ link thay thế). Notion cần chạy proxy nhỏ trên máy (notion-proxy.py, tự bật khi đăng nhập).','Private Slack images may fail to download (a link is kept instead). Notion needs a small proxy running on your Mac (notion-proxy.py, starts at login).','Slack의 비공개 이미지는 내려받지 못할 수 있어요(대신 링크를 보관). Notion은 Mac에서 작은 프록시(notion-proxy.py, 로그인 시 자동 실행)가 필요해요.'],
+'l7.t':['Focus của Mac cần Phím tắt','Mac Focus needs Shortcuts','Mac 집중 모드는 단축어 필요'],
+'l7.d':['Checkbit không tự đọc được Focus của macOS; cần tạo tự động hoá trong Phím tắt mở checkbit://focus/on và /off. Phím ⌥Space có thể trùng với app khác.','Checkbit can’t read macOS Focus by itself; create a Shortcuts automation that opens checkbit://focus/on and /off. ⌥Space may clash with another app.','Checkbit은 macOS 집중 모드를 직접 읽지 못해요. 단축어 자동화로 checkbit://focus/on 과 /off 를 열어야 해요. ⌥Space는 다른 앱과 겹칠 수 있어요.'],
+'l8.t':['Chưa có lệnh hội thoại','No chat commands yet','대화형 명령 미지원'],
+'l8.d':['Chưa thể gõ yêu cầu cho Bit, ví dụ “vào nhóm X lấy hết feedback”. Hiện phải chọn nhóm trong Cài đặt Slack.','You can’t type requests to Bit yet, e.g. “go into group X and collect all feedback”. Groups are chosen in Slack settings for now.','아직 비트에게 “X 그룹에서 피드백 모두 가져와” 같은 요청을 입력할 수 없어요. 지금은 Slack 설정에서 그룹을 골라야 해요.'],
+'res.t':['Cần chuẩn bị','What you’ll need','준비할 것'],
+'r1.t':['Slack app + User token','Slack app + User token','Slack 앱 + User 토큰'],
+'r1.d':['Tạo app ở api.slack.com, thêm các quyền dưới đây vào User Token Scopes (chat:write và files:write để báo lại trong thread). Workspace có thể cần admin duyệt.','Create an app at api.slack.com and add these User Token Scopes (chat:write and files:write to reply in threads). Your workspace may require admin approval.','api.slack.com에서 앱을 만들고 아래 User Token Scopes를 추가하세요(스레드 답장에는 chat:write와 files:write 필요). 워크스페이스 관리자 승인이 필요할 수 있어요.'],
+'r2.t':['macOS 13 trở lên','macOS 13 or later','macOS 13 이상'],
+'r2.d':['Để chạy Checkbit.app. Lần đầu macOS có thể hỏi quyền Keychain và thư mục Documents (cho phần sao lưu).','To run Checkbit.app. The first time, macOS may ask for Keychain access and the Documents folder (for backups).','Checkbit.app 실행용이에요. 처음에는 macOS가 키체인과 문서 폴더(백업용) 접근 권한을 물을 수 있어요.'],
+'r3.t':['Notion personal token','Notion personal token','Notion 개인 토큰'],
+'r3.d':['Tạo personal access token trong Notion, chọn trang chứa feedback. Proxy notion-proxy.py đi kèm Checkbit và tự chạy trên máy.','Create a personal access token in Notion and pick the feedback pages. The notion-proxy.py proxy ships with Checkbit and runs on your Mac.','Notion에서 개인 액세스 토큰을 만들고 피드백 페이지를 고르세요. notion-proxy.py 프록시가 Checkbit에 포함되어 Mac에서 실행돼요.'],
+'r4.t':['Nên làm tiếp','Next steps','다음 단계'],
+'r4.d':['Chạy với feedback thật vài tuần, đồng bộ dữ liệu giữa nhiều máy, và ô lệnh cho Bit.','Run it with real feedback for a few weeks, sync data across machines, and add a command box for Bit.','실제 피드백으로 몇 주 써 보기, 여러 기기 간 데이터 동기화, 비트용 명령 입력창.'],
+
+'cta.t':['Biến feedback thành checklist, ngay hôm nay.','Turn feedback into a checklist, today.','오늘부터 피드백을 체크리스트로.'],
+'cta.d':['Mở Checkbit, kết nối Slack và Notion, để Bit lo phần ghi nhớ.','Open Checkbit, connect Slack and Notion, and let Bit do the remembering.','Checkbit을 열고 Slack·Notion을 연결하면 기억은 비트가 맡아요.'],
+'doc.title':['Checkbit — Checklist cá nhân từ feedback Slack & Notion','Checkbit — Your personal checklist from Slack & Notion feedback','Checkbit — Slack·Notion 피드백으로 만드는 개인 체크리스트'],
+'lang.label':['Ngôn ngữ','Language','언어'],
+'foot':['Checkbit · công cụ cá nhân · app Mac + một file HTML','Checkbit · personal tool · Mac app + one HTML file','Checkbit · 개인 도구 · Mac 앱 + HTML 파일 하나'],
+};
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* ---------- Language ---------- */
+const LANGS = ['vi','en','ko'];
+let lang = 'vi';
+try{ const s = localStorage.getItem('checkbit-intro-lang'); if(LANGS.includes(s)) lang = s; }catch(e){}
+const t = (k, vars) => { const v = T[k]; let s = v ? v[LANGS.indexOf(lang)] : k; if(vars) s = s.replace(/\{(\w+)\}/g, (m,x)=> vars[x]!==undefined ? vars[x] : m); return s; };
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.title = t('doc.title');
+  const lg = document.querySelector('.lang'); if(lg) lg.setAttribute('aria-label', t('lang.label'));
+  document.querySelectorAll('[data-i]').forEach(el=>{ el.textContent = t(el.dataset.i); });
+  document.querySelectorAll('[data-ih]').forEach(el=>{ el.innerHTML = t(el.dataset.ih); });
+  document.querySelectorAll('.lang button').forEach(b=>{ const on = b.dataset.lang===lang; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  renderLimits(); renderBoard(); showTic(ticMood, false);
+}
+document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click', ()=>{
+  lang = b.dataset.lang; try{ localStorage.setItem('checkbit-intro-lang', lang); }catch(e){}
+  applyLang();
+}));
+
+/* ---------- Limitations cards ---------- */
+const LIM_ICONS = [
+  '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/>',
+  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
+  '<path d="M4 7h16M4 12h10M4 17h6"/>',
+  '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 15l-5-5-8 9"/>',
+  '<rect x="3" y="3" width="12" height="10" rx="2"/><rect x="9" y="11" width="12" height="10" rx="2"/>',
+  '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9 9l6 6M15 9l-6 6"/>'
+];
+function renderLimits(){
+  const box = document.getElementById('limList');
+  const wasIn = box.dataset.built === '1';
+  box.innerHTML = LIM_ICONS.map((ic,i)=>`<div class="lim rv ${wasIn?'in':''} d${(i%2)+1}"><div class="h"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></i><span>${t('l'+(i+1)+'.t')}</span></div><p>${t('l'+(i+1)+'.d')}</p></div>`).join('');
+  box.dataset.built = '1';
+  if(!wasIn) box.querySelectorAll('.rv').forEach(el=> io ? io.observe(el) : el.classList.add('in'));
+}
+
+/* ---------- Interactive board demo (same rules as Checkbit) ---------- */
+const DEMO0 = [
+  {id:'c1', title:'d.c1', pri:'high', from:'d.fromLan', av:'L(', avc:'#d97706', slack:true, ch:'pizza-feedback', isNew:true, due:'m.today', items:[['m.i1',false],['m.i2',false],['m.i3',false]], status:'todo'},
+  {id:'c2', title:'d.c2', pri:'med', from:'d.fromHuy', av:'HD', avc:'#7c3aed', slack:true, ch:'DM Huy (Dev)', due:'m.today', items:[['f1.ci1',true],['f1.ci2',false]], status:'prog'},
+  {id:'c3', title:'d.c3', pri:'low', from:'d.fromTrang', av:'T(', avc:'#dc2626', items:[['d.c3a',true],['d.c3b',true]], status:'done'},
+];
+let demo = JSON.parse(JSON.stringify(DEMO0));
+let lastMoved = null;
+function autoStatus(c){
+  const n = c.items.length, d = c.items.filter(x=>x[1]).length;
+  let s = c.status;
+  if(d===n) s = 'done'; else if(d>0 && c.status!=='prog') s = 'prog'; else if(d===0 && c.status==='done') s = 'todo';
+  if(s!==c.status){ c.status = s; c.completed = s==='done'; return s; }
+  return null;
+}
+function renderBoard(){
+  const cols = document.getElementById('demoCols');
+  const defs = [['todo','d.todo','var(--todo)'],['prog','d.prog','var(--prog)'],['done','d.done','var(--done)']];
+  cols.innerHTML = defs.map(([k,lab,col])=>{
+    const cards = demo.filter(c=>c.status===k);
+    return `<div class="col" data-col="${k}"><div class="col-h"><i style="background:${col}"></i>${t(lab)}<em>${cards.length}</em></div>${cards.map(cardHTML).join('')}</div>`;
+  }).join('');
+  document.getElementById('dCntToday').textContent = demo.filter(c=>c.status!=='done' && c.due).length;
+  if(lastMoved){ const el = cols.querySelector(`[data-card="${lastMoved}"]`); if(el){ el.classList.add('pop'); el.closest('.col').classList.add('flash'); setTimeout(()=>el.closest('.col') && el.closest('.col').classList.remove('flash'), 600); } lastMoved = null; }
+}
+function cardHTML(c){
+  const done = c.items.filter(x=>x[1]).length, pct = Math.round(done/c.items.length*100);
+  const pri = {high:['high','d.high'], med:['medium','d.med'], low:['low','d.low']}[c.pri];
+  const tags = (c.isNew?`<span class="tag new">${t('m.new')}</span>`:'') + (c.slack?`<span class="tag slack">Slack${c.ch?' #'+c.ch:''}</span>`:'');
+  return `<div class="card p-${pri[0]} ${c.isNew?'is-new':''} ${c.status==='done'?'is-done':''}" data-card="${c.id}">
+    ${tags?`<div class="tags">${tags}</div>`:''}
+    <h4 title="${t(pri[1])}">${t(c.title)}</h4>
+    <div class="ck-prog"><div class="bar"><span style="width:${pct}%"></span></div>${done}/${c.items.length}</div>
+    <div>${c.items.map((it,i)=>`<label class="ck-item ${it[1]?'done':''}"><input type="checkbox" data-c="${c.id}" data-k="${i}" ${it[1]?'checked':''}><span>${t(it[0])}</span></label>`).join('')}</div>
+    <div class="foot"><span class="av" style="background:${c.avc}">${c.av}</span><span>${t(c.from)}</span>${c.due && c.status!=='done'?`<span class="due">${t(c.due)}</span>`:''}</div>
+  </div>`;
+}
+document.getElementById('demoCols').addEventListener('change', e=>{
+  const id = e.target.dataset.c; if(!id) return;
+  const c = demo.find(x=>x.id===id); c.items[+e.target.dataset.k][1] = e.target.checked; c.isNew = false;
+  const moved = autoStatus(c);
+  if(moved){ lastMoved = c.id; }
+  renderBoard();
+  if(moved==='done'){ ticDone = {title:c.title, n:demo.filter(x=>x.status!=='done').length}; demoTic(3); }
+});
+document.getElementById('demoReset').addEventListener('click', ()=>{ demo = JSON.parse(JSON.stringify(DEMO0)); ticDone = null; renderBoard(); });
+
+/* ---------- Bit demo ---------- */
+const ticEl = document.getElementById('demoTic');
+const MOODS = [
+  {cls:'cheer', line:'tic.l0', acts:[['tic.a.save',1],['tic.a.later2',0]], badge:'2'},
+  {cls:'', line:'tic.l1', acts:[['tic.a.view',1],['tic.a.later',0]], badge:'✉ 1', fb:true},
+  {cls:'worried', line:'tic.l2', acts:[['tic.a.next',1],['tic.a.focus',0]], badge:'2'},
+  {cls:'cheer', line:'tic.l3', acts:[], badge:'1'},
+];
+let ticMood = 0, ticDone = null;   // ticDone: {title,n} of the card just finished on the board demo
+function showTic(i, animate){
+  ticMood = i; const m = MOODS[i];
+  const bub = document.getElementById('ticBub');
+  const fill = ()=>{
+    let html;
+    if(i===3){ const d = ticDone || {title:'d.c3', n:1}; html = t(d.n ? 'tic.l3' : 'tic.l3z', {task:t(d.title), n:d.n}); }
+    else html = t(m.line);
+    document.getElementById('ticText').innerHTML = html;
+    document.getElementById('ticActs').innerHTML = m.acts.map(([k,p])=>`<span class="${p?'p':''}">${t(k)}</span>`).join('');
+    bub.querySelector('small').textContent = t('tic.name');
+    bub.classList.remove('swap');
+  };
+  if(animate){ bub.classList.add('swap'); setTimeout(fill, 180); } else fill();
+  ticEl.classList.remove('worried','cheer'); if(m.cls) ticEl.classList.add(m.cls);
+  const badge = document.getElementById('ticBadge'); badge.textContent = m.badge; badge.style.background = m.fb ? 'var(--slack)' : 'var(--danger)';
+  document.querySelectorAll('#moodTabs button').forEach(b=>b.classList.toggle('on', +b.dataset.m===i));
+  if(animate && !reduce){ hop(ticEl); if(i===3) confetti(document.getElementById('ticStage')); }
+}
+function demoTic(i){ showTic(i, true); }
+document.getElementById('moodTabs').addEventListener('click', e=>{ const b = e.target.closest('button'); if(b){ if(+b.dataset.m===3) ticDone = null; showTic(+b.dataset.m, true); } });
+ticEl.addEventListener('click', ()=>showTic((ticMood+1)%MOODS.length, true));
+ticEl.addEventListener('keydown', e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); showTic((ticMood+1)%MOODS.length, true); } });
+ticEl.addEventListener('mouseenter', ()=>ticEl.classList.add('pet'));
+ticEl.addEventListener('mouseleave', ()=>ticEl.classList.remove('pet'));
+function hop(el){ const fl = el.querySelector('.fl'); fl.animate([{transform:'translateY(0) scale(1)'},{transform:'translateY(0) scale(1.12,.86)'},{transform:'translateY(-26px) scale(.92,1.1)'},{transform:'translateY(0) scale(1.08,.92)'},{transform:'translateY(0) scale(1)'}],{duration:700,easing:'ease-out'}); }
+function confetti(host){
+  const colors = ['#f43f5e','#f59e0b','#22c55e','#06b6d4','#6366f1','#d946ef'];
+  for(let i=0;i<26;i++){
+    const s = document.createElement('span'), a = Math.random()*Math.PI*2, d = 60+Math.random()*90;
+    s.style.cssText = `position:absolute;left:50%;top:62%;width:8px;height:11px;border-radius:2px;pointer-events:none;background:${colors[i%colors.length]}`;
+    host.appendChild(s);
+    s.animate([{transform:'translate(0,0) rotate(0)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${-Math.abs(Math.sin(a))*d-40}px) rotate(${(Math.random()*500-250)|0}deg)`,opacity:1,offset:.55},{transform:`translate(${Math.cos(a)*d*1.2}px,${-Math.abs(Math.sin(a))*d+40}px) rotate(400deg)`,opacity:0}],{duration:1200,easing:'cubic-bezier(.2,.7,.4,1)'}).onfinish = ()=>s.remove();
+  }
+}
+/* eyes follow the cursor, blinking */
+const allTics = [...document.querySelectorAll('.bit')];
+let raf = 0, px = 0, py = 0;
+document.addEventListener('pointermove', e=>{
+  px = e.clientX; py = e.clientY; if(raf) return;
+  raf = requestAnimationFrame(()=>{ raf = 0;
+    allTics.forEach(tc=>{
+      const r = tc.getBoundingClientRect(); if(r.bottom<0 || r.top>innerHeight) return;
+      const nx = Math.max(-1,Math.min(1,(px-(r.left+r.width/2))/320)), ny = Math.max(-1,Math.min(1,(py-(r.top+r.height/2))/320));
+      tc.querySelector('.eyes').style.transform = `translate(${nx*2.5}px,${ny*2}px)`;
+      tc.querySelector('.fl').style.rotate = `${nx*6}deg`;
+    });
+  });
+});
+(function blink(){ setTimeout(()=>{ allTics.forEach(tc=>tc.classList.add('blink')); setTimeout(()=>allTics.forEach(tc=>tc.classList.remove('blink')),140); blink(); }, 2400+Math.random()*3400); })();
+
+/* ---------- Theme demo (recolours the product mockups + this card, like Checkbit) ---------- */
+const ACC = ['#2fbf8a','#4f46e5','#2563eb','#0891b2','#0d9488','#16a34a','#ca8a04','#ea580c','#dc2626','#db2777'];
+const sw = document.getElementById('swatchDemo');
+sw.innerHTML = ACC.map((c,i)=>`<button style="background:${c}" data-c="${c}" class="${i?'':'on'}" aria-pressed="${i?'false':'true'}" aria-label="Accent ${i+1}" title="${c}"></button>`).join('');
+sw.addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  sw.querySelectorAll('button').forEach(x=>{ x.classList.toggle('on', x===b); x.setAttribute('aria-pressed', String(x===b)); });
+  const c = b.dataset.c;
+  const targets = [...document.querySelectorAll('.demo-board,.tic-stage,.mini-prev'), sw.closest('.mcard')];
+  targets.forEach(el=>{
+    el.style.setProperty('--accent', c);
+    el.style.setProperty('--accent-2', `color-mix(in srgb, ${c} 10%, #fff)`);
+    el.style.setProperty('--accent-3', `color-mix(in srgb, ${c} 35%, #fff)`);
+    el.style.setProperty('--accent-ink', `color-mix(in srgb, ${c} 68%, #000)`);
+  });
+});
+const modeDemo = document.getElementById('modeDemo');
+modeDemo.addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  modeDemo.querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+  const i = [...modeDemo.children].indexOf(b);
+  const dark = i===1 || (i===2 && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelectorAll('.demo-board,.mini-prev').forEach(el=>el.classList.toggle('dark', dark));
+});
+
+/* ---------- Hero loop: message → Bit → card ---------- */
+const heroVis = document.getElementById('heroVis');
+const heroBar = heroVis.querySelector('.hero-card .bar span');
+const heroBoxes = heroVis.querySelectorAll('.hero-card input');
+const heroCnt = document.getElementById('heroCnt');
+let heroStep = 0;
+function heroCycle(){
+  heroStep = (heroStep % 4) + 1;
+  heroVis.classList.remove('s1','s2','s3');
+  if(heroStep<=3) heroVis.classList.add('s'+heroStep);
+  if(heroStep===3){ heroBoxes.forEach(b=>b.checked=false); heroBar.style.width='0%'; heroCnt.textContent='0/3'; setTimeout(()=>{ if(heroBoxes[0]){ heroBoxes[0].checked = true; heroBar.style.width='33%'; heroCnt.textContent='1/3'; } }, 1800); }
+  setTimeout(heroCycle, heroStep===3 ? 5600 : heroStep===4 ? 600 : 1400);
+}
+
+/* ---------- Scroll: reveal, progress, nav ---------- */
+let io = null;
+if('IntersectionObserver' in window && !reduce){
+  io = new IntersectionObserver(es=>es.forEach(en=>{ if(en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } }), {threshold:.14, rootMargin:'0px 0px -6% 0px'});
+  document.querySelectorAll('.rv,.flow,.bcard').forEach(el=>io.observe(el));
+}else{
+  document.querySelectorAll('.rv,.flow,.bcard').forEach(el=>el.classList.add('in'));
+}
+const prog = document.getElementById('progress'), nav = document.getElementById('nav');
+const links = [...document.querySelectorAll('.nav-links a')];
+const secs = links.map(a=>document.querySelector(a.getAttribute('href')));
+function onScroll(){
+  const h = document.documentElement.scrollHeight - innerHeight;
+  prog.style.width = (h>0 ? scrollY/h*100 : 0) + '%';
+  nav.classList.toggle('scrolled', scrollY>8);
+  let cur = -1; secs.forEach((s,i)=>{ if(s && s.getBoundingClientRect().top < innerHeight*.4) cur = i; });
+  links.forEach((a,i)=>a.classList.toggle('on', i===cur));
+}
+addEventListener('scroll', onScroll, {passive:true}); onScroll();
+
+/* ---------- Start ---------- */
+applyLang();
+if(reduce){ heroVis.classList.add('s3'); } else { heroCycle(); }
+})();
+</script>
+</body>
+</html>
