@@ -57,6 +57,9 @@ Bấm dấu ✓ trên thanh menu → **Mở bảng việc**.
 ### Góp ý cho Checkbit
 Gặp lỗi hoặc có ý tưởng? Bấm **Góp ý** trên bảng việc (hoặc dấu ✓ trên thanh menu → **Góp ý cho Checkbit…**, hoặc menu của Bit). Chọn loại (lỗi / ý tưởng / khác), viết vài dòng, dán ảnh chụp màn hình nếu có, rồi **Gửi góp ý**. Góp ý được gửi thành tin nhắn riêng trên Slack, từ tài khoản của bạn, tới người làm Checkbit. Ô "Kèm thông tin máy" thêm phiên bản Checkbit và macOS để dễ tìm lỗi; bỏ tick nếu không muốn. Chưa kết nối Slack thì bấm **Sao chép nội dung** rồi tự nhắn.
 
+### Cập nhật
+Khi có bản mới, nút **Update** màu xanh hiện trên bảng việc, Bit báo *"Có bản Checkbit mới"* và menu ✓ có mục **⬆ Cập nhật Checkbit lên …**. Bấm vào là Checkbit tự tải bản mới từ GitHub, build, rồi đóng và mở lại sau khoảng 1 phút. Dữ liệu và token giữ nguyên; nếu build lỗi thì vẫn giữ bản cũ (nhật ký: `~/Library/Logs/checkbit-update.log`). Checkbit tự kiểm tra lúc mở app và mỗi 3 giờ; muốn kiểm tra ngay: menu ✓ → **Kiểm tra cập nhật**.
+
 ### Gỡ cài đặt
 ```bash
 bash ~/Downloads/Checkbit/install.sh --uninstall
@@ -121,6 +124,9 @@ Click the ✓ in the menu bar → **Open board**.
 
 ### Send feedback on Checkbit
 Found a bug or have an idea? Press **Feedback** on the board (or the ✓ in the menu bar → **Góp ý cho Checkbit…**, or Bit's menu). Pick a type (bug / idea / other), write a few lines, paste a screenshot if you have one, then **Send feedback**. It arrives as a Slack direct message from your account to the person who makes Checkbit. "Include device info" adds the Checkbit and macOS versions to help track bugs down; untick it if you prefer. No Slack connected? Press **Copy message** and send it yourself.
+
+### Updates
+When a new version is out, a green **Update** button appears on the board, Bit tells you *"A new Checkbit is out"* and the ✓ menu gets **⬆ Cập nhật Checkbit lên …**. Press it and Checkbit downloads the new version from GitHub, builds it, then closes and reopens in about a minute. Your data and tokens stay; if the build fails the old version is kept (log: `~/Library/Logs/checkbit-update.log`). Checkbit checks when it opens and every 3 hours; to check now: ✓ menu → **Kiểm tra cập nhật**.
 
 ### Uninstall
 ```bash
@@ -187,6 +193,9 @@ Open `index.html` in Chrome or Edge to use the web version. It has no floating B
 ### Checkbit 의견 보내기
 버그를 찾았거나 아이디어가 있나요? 보드의 **의견** 버튼(또는 메뉴 막대 ✓ → **Góp ý cho Checkbit…**, 또는 비트 메뉴)을 누르세요. 종류(버그 / 아이디어 / 기타)를 고르고, 몇 줄 쓰고, 스크린샷이 있으면 붙여넣은 뒤 **의견 보내기**를 누르면 돼요. 내 계정에서 Checkbit 제작자에게 Slack 개인 메시지로 보내져요. "기기 정보 포함"은 Checkbit과 macOS 버전을 함께 보내 버그를 찾기 쉽게 해 줘요. 원하지 않으면 체크를 빼세요. Slack을 연결하지 않았다면 **내용 복사**를 눌러 직접 보내세요.
 
+### 업데이트
+새 버전이 나오면 보드에 초록색 **Update** 버튼이 생기고, 비트가 *"새 Checkbit이 나왔어요"*라고 알려 주고, ✓ 메뉴에 **⬆ Cập nhật Checkbit lên …** 항목이 생겨요. 누르면 Checkbit이 GitHub에서 새 버전을 받아 빌드한 뒤, 닫혔다가 1분쯤 후에 다시 열려요. 데이터와 토큰은 그대로이고, 빌드가 실패하면 이전 버전을 유지해요 (로그: `~/Library/Logs/checkbit-update.log`). Checkbit은 앱을 열 때와 3시간마다 확인해요. 바로 확인하려면 ✓ 메뉴 → **Kiểm tra cập nhật**.
+
 ### 제거
 ```bash
 bash ~/Downloads/Checkbit/install.sh --uninstall
@@ -200,6 +209,15 @@ Chrome이나 Edge로 `index.html`을 열어 웹 버전을 쓰세요. 떠 있는 
 - 토큰은 내 Mac의 키체인에만 있고 slack.com / api.notion.com으로만 보내져요.
 - 비트는 앞에 있는 앱과 자리를 비운 시간만 알아요. 그 정보는 내 Mac의 Checkbit 안에만 있어요.
 - Notion 프록시는 `127.0.0.1`에서만 동작해서 다른 기기에서는 접근할 수 없어요.
+
+---
+
+## Phát hành bản mới (người giữ repo)
+Sửa code trong thư mục này, rồi chạy:
+```bash
+bash release.sh "Bản này sửa gì"
+```
+Script tăng số phiên bản, ghi `version.json`, đẩy lên GitHub ([SCVN-Marcy/checkbit](https://github.com/SCVN-Marcy/checkbit)), build lại app trên máy bạn và tạo lại `~/Desktop/Checkbit.zip`. Checkbit của mọi người sẽ hiện nút Update.
 
 ---
 
