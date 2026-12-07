@@ -558,6 +558,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
 
     func js(_ code: String) { web.evaluateJavaScript(code, completionHandler: nil) }
 
+    // Ảnh trong tin Slack (files.slack.com) cần token và không cho trang tải trực tiếp (CORS),
+    // nên app tải hộ bằng token Slack trong Keychain. Chỉ gửi token tới máy chủ của Slack.
+    func fetchSlackFile(id: String, url s: String) {
+        let reply: ([String: Any]) -> Void = { [weak self] r in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                var o = r; o["id"] = id
+                self.js("window.__slackFile && window.__slackFile(\(self.jsonString(o)))")
+            }
+        }
+        let tok = Keychain.get("slack")
+        guard let u = URL(string: s), u.scheme == "https", let h = u.host?.lowercased(),
+              h == "slack.com" || h.hasSuffix(".slack.com") || h.hasSuffix(".slack-edge.com"), !tok.isEmpty else {
+            reply(["ok": false]); return
+        }
+        var req = URLRequest(url: u, timeoutInterval: 30)
+        req.setValue("Bearer \(tok)", forHTTPHeaderField: "Authorization")
+        URLSession.shared.dataTask(with: req) { data, resp, _ in
+            let http = resp as? HTTPURLResponse
+            let type = http?.value(forHTTPHeaderField: "Content-Type") ?? ""
+            guard let d = data, http?.statusCode == 200, type.hasPrefix("image/"), d.count < 20_000_000 else {
+                reply(["ok": false]); return
+            }
+            reply(["ok": true, "type": type, "b64": d.base64EncodedString()])
+        }.resume()
+    }
+
     // MARK: messages from the page
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let d = message.body as? [String: Any], let cmd = d["cmd"] as? String else { return }
@@ -601,6 +628,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
             openBoard()
         case "bit":
             closeBoard()
+        case "slackFile":
+            fetchSlackFile(id: d["id"] as? String ?? "", url: d["url"] as? String ?? "")
         case "kcSet":
             if let k = d["key"] as? String, ["slack", "notion"].contains(k) { Keychain.set(k, d["value"] as? String ?? "") }
         case "backup":

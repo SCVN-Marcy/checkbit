@@ -99,6 +99,16 @@ svg{flex-shrink:0}
 .col-head button:hover{background:var(--panel);color:var(--text)}
 .col-body{flex:1;overflow-y:auto;padding:4px 10px 14px;display:flex;flex-direction:column;gap:10px;min-height:120px;border-radius:0 0 var(--radius) var(--radius);transition:background .15s}
 .col-body.over{background:var(--over)}
+.filtered{margin:0 0 12px;font-size:13px}
+.filtered details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.filtered summary{color:var(--muted);margin:0}
+.filtered ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+.filtered li{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding-top:6px}
+.filtered li .tx{flex:1;min-width:0}
+.filtered li .tx div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.filtered li .why{color:var(--muted);font-size:12px}
+.filtered li button{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+.filtered li button.x{padding:3px 8px}
 .empty{border:2px dashed var(--line-2);border-radius:10px;padding:18px;text-align:center;color:var(--muted);font-size:13px}
 
 .card{background:var(--panel);border-radius:10px;padding:12px;box-shadow:var(--shadow);border:1px solid transparent;cursor:grab;display:flex;flex-direction:column;gap:8px;position:relative}
@@ -952,6 +962,7 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
         <div class="meta" id="projMeta"></div>
       </div>
     </div>
+    <div class="filtered" id="filteredBox" hidden></div>
     <section class="board" id="board"></section>
   </main>
 </div>
@@ -1036,6 +1047,7 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
         </div>
         <label class="check"><input type="checkbox" id="sImagesOnly"> Chỉ tạo việc cho tin có từ khoá (bỏ qua tin chỉ có ảnh)</label>
         <label class="check"><input type="checkbox" id="sOnlyMine"> Chỉ lấy feedback gửi cho tôi (có @nhắc tôi, tin nhắn riêng, hoặc trả lời trong thread của tôi)</label>
+        <label class="check"><input type="checkbox" id="sSmart"> Bit tự lọc tin không phải feedback (hỏi xin feedback, báo tiến độ, trò chuyện) – xem lại ở mục “Đã lọc bỏ”</label>
         <label class="check"><input type="checkbox" id="sNotify" checked> Bit báo ngay khi có feedback mới (kèm thông báo trên màn hình, nhắc lại sau 15 phút nếu chưa xem)</label>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" type="button" id="sNotifyBtn">Cho phép thông báo trình duyệt</button><span class="hint" id="sNotifyState"></span></div>
         <label class="check"><input type="checkbox" id="sThreads" checked> Đọc cả trả lời trong thread – trả lời thêm vào checklist của thẻ gốc</label>
@@ -1262,7 +1274,7 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
 'use strict';
 const KEY = 'dailyTasksBoard.v1';
 // Phiên bản Checkbit + repo GitHub chứa bản mới nhất (build.sh và release.sh đọc 2 dòng này)
-const CHECKBIT_VERSION = '1.4';
+const CHECKBIT_VERSION = '1.5';
 const CHECKBIT_REPO = 'SCVN-Marcy/checkbit';
 // Đang chạy trong app Checkbit cho macOS (WKWebView có cầu nối "bit")?
 var IS_APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bit);
@@ -2066,6 +2078,41 @@ const I18N = {
 " – some are links only",
 " – 일부는 링크만 있음"
 ],
+"Bit tự lọc tin không phải feedback (hỏi xin feedback, báo tiến độ, trò chuyện) – xem lại ở mục “Đã lọc bỏ”": [
+"Bit filters out messages that aren't feedback (asking for feedback, progress updates, chatter) – review them under “Filtered out”",
+"Bit이 피드백이 아닌 메시지(피드백 요청, 진행 상황 공유, 잡담)를 걸러냅니다 – “걸러낸 메시지”에서 다시 확인"
+],
+"Bit lọc bỏ {n} tin không phải feedback": [
+"Bit filtered out {n} messages that aren't feedback",
+"Bit이 피드백이 아닌 메시지 {n}개를 걸러냈습니다"
+],
+"Bit đã lọc bỏ {n} tin không phải feedback": [
+"Bit filtered out {n} messages that aren't feedback",
+"Bit이 피드백이 아닌 메시지 {n}개를 걸러냈어요"
+],
+"Là feedback → thêm việc": ["It's feedback → add task", "피드백 맞음 → 할 일 추가"],
+"Xoá khỏi danh sách": ["Remove from list", "목록에서 삭제"],
+"Đã thêm thành việc": ["Added as a task", "할 일로 추가했어요"],
+"hỏi xin feedback": ["asking for feedback", "피드백 요청"],
+"nói về feedback, không có ý cần sửa": ["talks about feedback, no change requested", "피드백 언급, 수정 요청 없음"],
+"báo tiến độ": ["progress update", "진행 상황 공유"],
+"trò chuyện": ["chatter", "잡담"],
+"câu hỏi": ["question", "질문"],
+"nhắc việc chung": ["general reminder", "일반 공지"],
+"kể lại là có feedback, không phải góp ý cho bạn": ["relays that there's feedback, not feedback for you", "피드백이 있다는 전달일 뿐, 나에게 주는 피드백 아님"],
+"người gửi đang kể việc của họ": ["the sender is describing their own work", "보낸 사람이 자기 작업을 이야기함"],
+"nói với người khác, không phải bạn": ["addressed to someone else, not you", "다른 사람에게 한 말"],
+"giống những tin bạn đã đánh dấu không phải feedback": ["like messages you marked as not feedback", "피드백 아님으로 표시한 메시지와 비슷함"],
+"bạn đánh dấu không phải feedback": ["you marked it as not feedback", "피드백 아님으로 표시함"],
+"bạn xác nhận không phải feedback": ["you confirmed it's not feedback", "피드백 아님으로 확인함"],
+"Không phải": ["Not feedback", "아니에요"],
+"Là feedback": ["It's feedback", "피드백 맞아요"],
+"{n} tin Bit chưa chắc – bạn chọn giúp": ["{n} Bit isn't sure about – please choose", "Bit이 확실하지 않은 메시지 {n}개 – 골라 주세요"],
+"Đúng là không phải feedback – xoá khỏi danh sách": ["Right, not feedback – remove from list", "피드백 아님 맞음 – 목록에서 삭제"],
+"Không phải feedback (chỉ là trò chuyện) – Bit sẽ học": ["Not feedback (just chatter) – Bit will learn", "피드백 아님 (잡담) – Bit이 학습해요"],
+"Đã chuyển vào “Đã lọc bỏ” – Bit sẽ nhớ kiểu tin này": ["Moved to “Filtered out” – Bit will remember this kind of message", "“걸러낸 메시지”로 옮겼어요 – Bit이 이런 메시지를 기억할게요"],
+"Bit đã chuyển {n} việc cũ không phải feedback vào mục “Đã lọc bỏ”": ["Bit moved {n} old tasks that weren't feedback to “Filtered out”", "Bit이 피드백이 아닌 예전 할 일 {n}개를 “걸러낸 메시지”로 옮겼어요"],
+"Mình chưa chắc tin này của {name} có phải feedback cho bạn không:": ["I'm not sure this message from {name} is feedback for you:", "{name}의 이 메시지가 당신에게 온 피드백인지 잘 모르겠어요:"],
 "bỏ qua {n} tin không gửi cho bạn": [
 "skipped {n} messages not addressed to you",
 "나에게 온 것이 아닌 메시지 {n}개 건너뜀"
@@ -3267,6 +3314,7 @@ function render(){
   $('#projName').textContent = title; $('#projDot').style.background = color; $('#projMeta').textContent = meta;
   $('#projName').title = state.view==='project' ? tr('Nhấp đúp để đổi tên') : '';
 
+  renderFiltered();
   // board
   const board = $('#board'); board.innerHTML='';
   STATUSES.forEach(s=>{
@@ -3328,6 +3376,7 @@ function cardEl(t){
     </div>
     <div class="card-actions">
       <button class="icon-btn" data-act="edit" title="${tr('Sửa')}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+      ${t.source&&t.source.type==='slack'?`<button class="icon-btn" data-act="notfb" title="${tr('Không phải feedback (chỉ là trò chuyện) – Bit sẽ học')}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M4 4l17 17"/></svg></button>`:''}
       <button class="icon-btn del" data-act="del" title="${tr('Xoá')}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>
       ${t.source&&t.source.permalink?`<a class="icon-btn" href="${esc(t.source.permalink)}" target="_blank" rel="noopener" title="${t.source.type==='notion'?tr('Mở trang Notion'):tr('Mở tin nhắn Slack')}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/></svg></a>`:''}
       ${t.source&&t.source.type==='slack'&&t.source.ts&&t.source.channel?`<button class="icon-btn${t.source.replied?' replied':''}" data-act="reply" title="${t.source.replied?tr('Đã trả lời trên Slack – gửi thêm'):tr('Báo đã sửa xong trong thread Slack')}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>`:''}
@@ -3339,6 +3388,7 @@ function cardEl(t){
     const act = e.target.closest('[data-act]')?.dataset.act;
     if(act==='status' || e.target.closest('a') || e.target.closest('.ck-item')) return;
     if(act==='del') return deleteTask(t.id);
+    if(act==='notfb') return notFeedback(t.id);
     if(act==='reply') return openReply(t.id);
     if(e.target.tagName==='IMG') return openLightbox(e.target.src);
     openTask(t.id);
@@ -3353,6 +3403,7 @@ function setStatus(id, status){
   const t = state.tasks.find(x=>x.id===id); if(!t || t.status===status) return;
   t.status = status; t.completedAt = status==='done' ? Date.now() : null; t.unseen = false;
   if(status==='done') t.checklist.forEach(i=>{ if(!i.done){ i.done = true; i.doneAt = Date.now(); } });
+  if(status==='done' && t.source && t.source.type==='slack' && !t.fbLearned){ t.fbLearned = 1; fbLearn((t.desc||'').split('\n\n↳')[0], true); }
   save(); render();
   toast(`“${t.title}” → ${tr(STATUSES.find(s=>s.id===status).name)}`);
   mascotEvent('status', {t, status});
@@ -3577,7 +3628,7 @@ function openSlack(){
   const s = state.slack; sFilled = true;
   $('#sToken').value = s.token;
   $('#sKeywords').value = s.keywords; $('#sHours').value = s.hours;
-  $('#sImagesOnly').checked = s.keywordOnly; $('#sThreads').checked = s.threads; $('#sOnlyMine').checked = s.onlyMine; $('#sNotify').checked = s.notify!==false; notifyState();
+  $('#sImagesOnly').checked = s.keywordOnly; $('#sThreads').checked = s.threads; $('#sOnlyMine').checked = s.onlyMine; $('#sSmart').checked = s.smartFilter!==false; $('#sNotify').checked = s.notify!==false; notifyState();
   $('#syncLog').textContent=''; $('#syncLog').classList.remove('show');
   renderGroups();
   openModal('slackOverlay');
@@ -3590,7 +3641,7 @@ function readSlackForm(){
   if(tok !== s.token){ s.token = tok; s.groups = []; s.selected = []; s.team = ''; renderGroups(); }
   s.keywords = $('#sKeywords').value.trim() || DEFAULT_KEYWORDS;
   s.hours = Math.max(1, +$('#sHours').value || 24);
-  s.keywordOnly = $('#sImagesOnly').checked; s.threads = $('#sThreads').checked; s.onlyMine = $('#sOnlyMine').checked; s.notify = $('#sNotify').checked;
+  s.keywordOnly = $('#sImagesOnly').checked; s.threads = $('#sThreads').checked; s.onlyMine = $('#sOnlyMine').checked; s.smartFilter = $('#sSmart').checked; s.notify = $('#sNotify').checked;
   if(s.groups.length){
     s.selected = [...document.querySelectorAll('#groupList .group-row')]
       .filter(r=>r.querySelector('input[type=checkbox]').checked)
@@ -3734,6 +3785,91 @@ function isFeedback(text, hasImg){
   const kw = keywordList().some(k=>t.includes(k));
   return kw || (hasImg && !state.slack.keywordOnly);
 }
+// Bit tự lọc. Câu hỏi Bit đặt ra: "tin này có phải yêu cầu sửa bài cho bạn không?"
+// Điểm = dấu hiệu cần sửa − dấu hiệu không phải (có trọng số) + điều Bit đã học từ lựa chọn của bạn.
+//   > 0 rõ ràng → thành việc · < 0 rõ ràng → mục "Đã lọc bỏ" · lưng chừng → Bit hỏi bạn
+const FB_NOT = [
+  ['ask', /(check|xem|review|qa|test|góp ý)\s*(giúp|hộ|dùm|giùm|giúm)/g],
+  ['ask', /(có|còn)\s*(feed?back|fb|góp ý|ý kiến|ý gì|gì)\s*(gì|nào)?\s*(không|ko|hông|hok|k)(?![\p{L}])/gu],
+  ['ask', /(?<![\p{L}])(mn|mng|mọi người|ae|anh chị|a\/c|các anh|các chị|các bạn)\s*(thấy|xem|check|cho ý kiến|góp ý|qa|review)/gu],
+  ['ask', /thấy\s*(sao|thế nào|ntn|ok không|ổn không|được không)/g],
+  ['ask', /(?<![\p{L}])qa con|nhờ (mọi người|mn|ae) (qa|xem|check)/gu],
+  ['ask', /(어때|어떤가요|어떠세요|봐\s*주세요|확인\s*부탁|피드백\s*(주세요|부탁))/g],
+  ['ask', /\b(any feedback|thoughts\?|what do you think|take a look)/g],
+  ['meta', /(có|gửi|đây là|tổng hợp|trước mắt|trên là).{0,30}(feed?back|fb|góp ý)\s*(mấy|những|các|như|này|ở trên|trên)/g],
+  ['meta', /(feed?back|fb|góp ý)\s*(như trên|ở trên|mấy ý (này|trên)|vậy thôi|thôi ạ|thui ạ)/g],
+  // kể lại cho người khác là "có feedback mới á anh…": người gửi đang báo việc, không phải đang góp ý cho bạn
+  ['relay', /(còn|có|thêm|nhận|bên .{1,20} có)\s*(feed?back|fb|góp ý)\s*(mới)?\s*(á|nè|nha|ạ|nhé)?\s*(anh|chị|a|c|mn|mọi người)(?![\p{L}])/gu, 4],
+  // người gửi kể việc của chính họ: "em tăng…", "em gửi…", "e nên chọn…"
+  ['self', /(?<![\p{L}])(em|e|mình|tớ|tui)\s+(đã |vừa |mới |sẽ |đang )?(tăng|giảm|làm|gửi|up|chọn|nên chọn|lấy|vẽ|chỉnh|fix|update|đổi)(?![\p{L}])/gu],
+  ['status', /(hoàn thành|đã xong|xong rồi|xong r(?![\p{L}])|đã sửa|đã fix|đã update|đã cập nhật|đã đổi|em gửi (bản|file|link)|gửi lại (bản|file|link)|up (bản|lên)|thành công|(?<![\p{L}])done(?![\p{L}])|\d{1,3}\s*%)/gu],
+  ['remind', /(đừng quên|nhớ điền|điền (vào|giúp|đủ)|nhắc (mọi người|mn|ae)|họp lúc|deadline (là|vào))/g],
+  ['question', /(cho em hỏi|em hỏi (chút|xíu|tí)|hỏi xíu|làm (vậy )?đúng chưa|(em|e) không hiểu|chọn cái nào|cái nào (ạ|vậy|\?)|là sao (ạ|vậy|\?))/g],
+  ['chat', /(đúng rồi|đúng r(?![\p{L}])|okie|oke(?![\p{L}])|haha|hihi|hehe|kkk|=\)\)|:\)\)|cảm ơn|thanks|tks|ㅋㅋ|ㅎㅎ|감사)/gu],
+  ['chat', /(:(joy|rolling_on_the_floor_laughing|laughing|sweat_smile|smile|grin|heart_eyes|kissing_heart|clap|pray|\+1|thumbsup|ok_hand|muscle|tada|fire):|😂|🤣|😆|😄|😁|👍|🙏|👏|🎉)/gu],
+];
+const FB_DO = [
+  /(?<![\p{L}])(nên|muốn|cần|phải|thử|có thể|giúp em|nhờ)(?![\p{L}])/gu,
+  /(?<![\p{L}])(sửa|chỉnh|đổi|thay|thêm|bỏ|xoá|xóa|bớt|giảm|tăng|vẽ lại|làm lại|đội size|scale|resize|di chuyển|dời)(?![\p{L}])/gu,
+  /(?<![\p{L}])(hơn|quá|hơi|chưa|bị|lỗi|bug|giật|lag|lệch|mờ|vỡ|xấu|rối|khó (nhìn|thấy|đọc|phân biệt)|không (thấy|rõ|đẹp|hợp|đều|khớp|đủ))(?![\p{L}])/gu,
+  /(to|nhỏ|lớn|dày|mỏng|sáng|tối|đậm|nhạt|nhanh|chậm|cao|thấp)\s*(lại|lên|hơn|xuống|ra)(?![\p{L}])/gu,
+  /(수정|변경|바꿔|고쳐|추가|삭제|줄여|키워|늘려|빼\s*주|해\s*주세요|했으면|좋겠|이상해|오류|버그|너무)/g,
+  /\b(should|please|make it|change|fix|add|remove|increase|decrease|bigger|smaller|too|needs?)\b/g,
+];
+const FB_WHY = {ask:'hỏi xin feedback', meta:'nói về feedback, không có ý cần sửa', relay:'kể lại là có feedback, không phải góp ý cho bạn',
+  self:'người gửi đang kể việc của họ', other:'nói với người khác, không phải bạn', status:'báo tiến độ', chat:'trò chuyện',
+  question:'câu hỏi', remind:'nhắc việc chung', learned:'giống những tin bạn đã đánh dấu không phải feedback'};
+// Bit học từ lựa chọn của bạn (Là feedback / Không phải feedback): đếm từ trong mỗi loại
+function fbTokens(text){
+  const w = (text||'').toLowerCase().replace(/@\S+/g,' ').match(/[\p{L}\p{N}]+/gu) || [];
+  const out = new Set(w);
+  for(let i=0;i<w.length-1;i++) out.add(w[i]+' '+w[i+1]);
+  return [...out];
+}
+function fbLearn(text, isFb, d){
+  d = d || 1;
+  const nb = state.slack.nb = state.slack.nb || {fb:{}, not:{}, nf:0, nn:0};
+  const side = isFb ? nb.fb : nb.not;
+  fbTokens(text).forEach(k=>{ side[k] = Math.max(0, (side[k]||0)+d); if(!side[k]) delete side[k]; });
+  if(isFb) nb.nf = Math.max(0, nb.nf+d); else nb.nn = Math.max(0, nb.nn+d);
+}
+// ghi nhớ lựa chọn của bạn cho một tin; đổi ý thì bỏ bài học cũ
+function fbTeach(x, isFb){
+  const want = isFb ? 'fb' : 'not';
+  if(x.learnedAs===want) return;
+  if(x.learnedAs) fbLearn(x.text, x.learnedAs==='fb', -1);
+  fbLearn(x.text, isFb); x.learnedAs = want;
+}
+function fbLearned(text){
+  const nb = state.slack.nb; if(!nb || nb.nf < 2 || nb.nn < 2) return 0;
+  let sc = 0, n = 0;
+  for(const k of fbTokens(text)){
+    const a = nb.fb[k]||0, b = nb.not[k]||0; if(!a && !b) continue;
+    sc += Math.log((a+.5)/(nb.nf+1)) - Math.log((b+.5)/(nb.nn+1)); n++;
+  }
+  return n ? Math.max(-3, Math.min(3, sc/Math.sqrt(n))) : 0;
+}
+function judgeFeedback(text, nFiles, ctx){
+  ctx = ctx || {};
+  const t = (text||'').toLowerCase().replace(/@\S+/g,' ');
+  if(!t.trim()) return {verdict:'fb'};                       // chỉ có ảnh: vẫn là feedback hình ảnh
+  const neg = {}; let nNeg = 0, nDo = 0;
+  for(const [k, re, w] of FB_NOT){ const n = (t.match(re)||[]).length*(w||1); if(n){ neg[k] = (neg[k]||0)+n; nNeg += n; } }
+  if(ctx.toOther){ neg.other = 3; nNeg += 3; }
+  for(const re of FB_DO) nDo += (t.match(re)||[]).length;
+  if(t.split('\n').filter(l=>BULLET.test(l)).length >= 2) nDo += 2;
+  if(!nDo && !nFiles && /(\?|vậy|ạ\?|không ạ|ko ạ)\s*$/.test(t.trim())){ neg.question = 1; nNeg++; }
+  const learned = fbLearned(text);
+  if(learned <= -1){ neg.learned = -learned; }
+  const top = Object.keys(neg).sort((a,b)=>neg[b]-neg[a])[0];
+  const why = FB_WHY[top] || top || '';
+  const score = nDo - nNeg + learned;
+  if(!nNeg && learned > -1.5) return {verdict:'fb'};
+  if(score >= 1) return {verdict:'fb'};
+  if(score <= -1) return {verdict:'not', why};
+  return {verdict:'ask', why};
+}
+function notFeedbackWhy(text, nFiles, ctx){ const j = judgeFeedback(text, nFiles, ctx); return j.verdict==='fb' ? '' : j.why; }
 function guessDue(text){
   const t = (text||'').toLowerCase();
   const m = t.match(/\b(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?\b/);
@@ -3757,15 +3893,35 @@ function makeTitle(text){
 // Trả lời kiểu "ok / cảm ơn / 👍" thì không phải feedback
 const isAck = s => { const t = String(s||'').trim().toLowerCase();
   return t.length < 4 || /^(?:(?:ok+e?|okay|ừ+|uh|yes|ye|sure|great|nice|cool|got|it|thanks?|thank|you|thx|tks|ty|cảm|cám|ơn|noted|done|đã|xong|nhé|nha|nhá|ạ|em|anh|chị|bạn|네+|넵|넹|예|감사합니다|감사해요|감사|고마워요|고마워|확인했습니다|확인|알겠습니다|ㅇㅋ|오케이|좋아요|👍|:\+1:|:ok_hand:|:pray:)[\s!.,]*)+$/iu.test(t); };
+// Trong app: ảnh Slack do app tải hộ (trang không tải trực tiếp được vì CORS)
+const slackFileWait = {};
+window.__slackFile = r => { const f = r && slackFileWait[r.id]; if(f){ delete slackFileWait[r.id]; f(r); } };
+function appSlackFile(url){
+  return new Promise(res=>{
+    const id = uid(); slackFileWait[id] = res;
+    appPost({cmd:'slackFile', id, url});
+    setTimeout(()=>window.__slackFile({id, ok:false}), 30000);
+  });
+}
+async function slackBlob(url){
+  if(IS_APP){
+    const r = await appSlackFile(url);
+    if(!r || !r.ok) throw 0;
+    const bin = atob(r.b64), u8 = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i);
+    return new Blob([u8], {type:r.type.split(';')[0]});
+  }
+  const r = await fetch(url, {headers:{Authorization:'Bearer '+state.slack.token}});
+  if(!r.ok) throw 0;
+  return r.blob();
+}
 async function fetchSlackImage(f, video){
   // video: lấy ảnh xem trước (thumb_video), bấm vào mở video trên Slack
   const url = video ? f.thumb_video : (f.thumb_720 || f.thumb_480 || f.thumb_360 || f.url_private);
   const nm = (video ? '🎬 ' : '') + (f.name || f.title || tr('Ảnh'));
   if(!url) return {src:'', name:nm, link:f.permalink || ''};
   try{
-    const r = await fetch(url, {headers:{Authorization:'Bearer '+state.slack.token}});
-    if(!r.ok) throw 0;
-    const blob = await r.blob(); if(!blob.type.startsWith('image/')) throw 0;
+    const blob = await slackBlob(url); if(!blob.type.startsWith('image/')) throw 0;
     return {src: await compressImage(new File([blob], f.name||'img', {type:blob.type})), name:nm, link:f.permalink};
   }catch(e){
     return {src:'', name:nm, link:f.permalink || url};
@@ -3789,10 +3945,11 @@ async function syncSlack(verbose, auto){
   syncing = true;
   const btns = [$('#topSyncBtn'), $('#sideSyncBtn'), $('#runSyncBtn')]; btns.forEach(b=>b.disabled=true);
   if(!auto) $('#syncLog').textContent=''; if(verbose) log(tr('Bắt đầu đồng bộ {n} kênh…',{n:chans.length}));
-  let created = 0; const fresh = [];
+  let created = 0; const fresh = [], askList = [];
   try{
     const me = await slackApi('auth.test', {});
     if(verbose) log(tr('✓ Đăng nhập: {u} @ {team}',{u:me.user, team:me.team}));
+    if(!state.slack.me || state.slack.me.id!==me.user_id) state.slack.me = {id:me.user_id, name: await userName(me.user_id)};
     for(const ch of chans){
       const chName = ch.name || ch.id;
       const projectId = projectFor(ch.projectName);
@@ -3828,7 +3985,7 @@ async function syncSlack(verbose, auto){
       const kind = ch.kind || (state.slack.groups.find(g=>g.id===ch.id)||{}).kind;
       const byTs = Object.fromEntries(msgs.map(m=>[m.ts, m]));
       const parentTask = ts => state.tasks.find(t=>t.source && t.source.channel===ch.id && t.source.ts===ts);
-      let skippedNotMine = 0;
+      let skippedNotMine = 0, filteredN = 0;
       for(const m of msgs){
         if(+m.ts > +maxTs) maxTs = m.ts;
         const key = ch.id+':'+m.ts;
@@ -3848,39 +4005,31 @@ async function syncSlack(verbose, auto){
         const text = await cleanText(m.text);
         if(isReply && !imgFiles.length && isAck(text)) continue;   // "ok", "dạ" trong thread
         const author = await userName(m.user);
-        const images = [];
-        for(const f of imgFiles) images.push(await fetchSlackImage(f));
-        for(const f of vidFiles) images.push(await fetchSlackImage(f, true));
+        const info = {ch, chName, projectId, kind, head: isReply && head ? {text:head.text, user:head.user} : null};
         state.slack.seen[key] = 1;
-        const items = text ? splitItems(text) : [];
-        if(!items.length && images.length) items.push({id:uid(), text:tr('Sửa theo ảnh đính kèm'), done:false, doneAt:null});
-        // mỗi tin feedback (kể cả trả lời trong thread) là một việc riêng; ghi lại thread gốc để biết ngữ cảnh
-        let context = '';
-        if(isReply && head){ const ht = await cleanText(head.text); if(ht) context = '\n\n↳ '+tr('Trả lời trong thread: “{t}”',{t:ht.length>140 ? ht.slice(0,140)+'…' : ht}); }
-        let permalink = '';
-        try{ permalink = (await slackApi('chat.getPermalink',{channel:ch.id, message_ts:m.ts})).permalink; }catch(e){}
-        const lines0 = text.split('\n').map(s=>s.trim()).filter(Boolean);
-        const intro = lines0.find(l=>!BULLET.test(l));
-        const title = items.length>1
-          ? (intro && !BULLET.test(intro) && lines0.some(l=>BULLET.test(l)) ? makeTitle(intro) : tr('Feedback từ {name}',{name:author||'Slack'})+(kind==='im'?'':' #'+chName))
-          : makeTitle(text || tr('Feedback hình ảnh'));
-        state.tasks.push({
-          id:uid(), createdAt:Date.now(), projectId,
-          title, from: author, due: guessDue(text), status:'todo',
-          priority: guessPriority(text), desc: text + context, checklist: items,
-          images, unseen:true, source:{type:'slack', channel:ch.id, channelName: kind==='im' ? 'DM '+chName : chName, ts:m.ts, thread:m.thread_ts||m.ts, author, permalink, time:+m.ts*1000}
-        });
-        fresh.push({id:state.tasks[state.tasks.length-1].id, from:author, title, items:items.length});
+        if(state.slack.smartFilter!==false){
+          const ids = [...(m.text||'').matchAll(/<@([UW][A-Z0-9]+)/g)].map(x=>x[1]);
+          const toOther = ids.length>0 && !ids.includes(me.user_id) && !/<!(here|channel|everyone)/.test(m.text||'') && kind!=='im';
+          const j = judgeFeedback(text, imgFiles.length + vidFiles.length, {toOther});
+          if(j.verdict!=='fb'){ const x = keepFiltered(m, info, text, author, j.why); filteredN++; if(j.verdict==='ask'){ x.ask = true; askList.push(x); } continue; }
+        }
+        const nt = await slackTask(m, info, text, author);
+        fresh.push({id:nt.id, from:author, title:nt.title, items:nt.checklist.length});
         created++;
-        if(verbose) log(`+ ${title} (`+tr('{n} mục',{n:items.length})+(images.length?', '+tr('{n} ảnh',{n:images.length})+(images.some(i=>!i.src)?tr(' – một số chỉ có link'):''):'')+')');
+        if(verbose) log(`+ ${nt.title} (`+tr('{n} mục',{n:nt.checklist.length})+(nt.images.length?', '+tr('{n} ảnh',{n:nt.images.length})+(nt.images.some(i=>!i.src)?tr(' – một số chỉ có link'):''):'')+')');
       }
       if(verbose && skippedNotMine) log('  '+tr('bỏ qua {n} tin không gửi cho bạn',{n:skippedNotMine}));
+      if(verbose && filteredN) log('  '+tr('Bit lọc bỏ {n} tin không phải feedback',{n:filteredN}));
       state.slack.cursor[ch.id] = maxTs;
     }
+    await fixSlackImages();
+    const moved = cleanupOldChatter();
+    if(moved){ toast(tr('Bit đã chuyển {n} việc cũ không phải feedback vào mục “Đã lọc bỏ”',{n:moved})); if(verbose) log('  '+tr('Bit đã chuyển {n} việc cũ không phải feedback vào mục “Đã lọc bỏ”',{n:moved})); }
     state.slack.lastSync = Date.now(); state.slack.lastErr = ''; state.slack.errShown = '';
     save(); render();
     if(!auto) toast(created ? tr('Đã ghi {n} feedback mới từ Slack',{n:created}) : tr('Không có feedback mới'));
     if(created) mascotEvent('feedback', {n:created, list:fresh});
+    else if(askList.length) mascotEvent('askFeedback', {x:askList[0]});
     if(verbose) log(tr('Xong. Ghi {n} feedback.',{n:created}));
   }catch(e){
     const hint = /invalid_auth|not_authed/.test(e.message) ? tr(' – token sai hoặc hết hạn')
@@ -3897,6 +4046,138 @@ async function syncSlack(verbose, auto){
     if(!verbose && !auto) openSlack();
   }finally{
     syncing = false; btns.forEach(b=>b.disabled=false);
+  }
+}
+
+// Tạo một việc từ một tin Slack (dùng khi đồng bộ và khi bấm "Là feedback" trong mục Đã lọc bỏ)
+async function slackTask(m, info, text, author){
+  const {ch, chName, projectId, kind, head} = info;
+  const imgFiles = (m.files||[]).filter(f=>(f.mimetype||'').startsWith('image/'));
+  const vidFiles = (m.files||[]).filter(f=>(f.mimetype||'').startsWith('video/'));
+  const images = [];
+  for(const f of imgFiles) images.push(await fetchSlackImage(f));
+  for(const f of vidFiles) images.push(await fetchSlackImage(f, true));
+  const items = text ? splitItems(text) : [];
+  if(!items.length && images.length) items.push({id:uid(), text:tr('Sửa theo ảnh đính kèm'), done:false, doneAt:null});
+  // mỗi tin feedback (kể cả trả lời trong thread) là một việc riêng; ghi lại thread gốc để biết ngữ cảnh
+  let context = '';
+  if(head){ const ht = await cleanText(head.text); if(ht) context = '\n\n↳ '+tr('Trả lời trong thread: “{t}”',{t:ht.length>140 ? ht.slice(0,140)+'…' : ht}); }
+  let permalink = '';
+  try{ permalink = (await slackApi('chat.getPermalink',{channel:ch.id, message_ts:m.ts})).permalink; }catch(e){}
+  const lines0 = text.split('\n').map(s=>s.trim()).filter(Boolean);
+  const intro = lines0.find(l=>!BULLET.test(l));
+  const title = items.length>1
+    ? (intro && !BULLET.test(intro) && lines0.some(l=>BULLET.test(l)) ? makeTitle(intro) : tr('Feedback từ {name}',{name:author||'Slack'})+(kind==='im'?'':' #'+chName))
+    : makeTitle(text || tr('Feedback hình ảnh'));
+  const t = {
+    id:uid(), createdAt:Date.now(), projectId: state.projects.some(p=>p.id===projectId) ? projectId : activeProject().id,
+    title, from: author, due: guessDue(text), status:'todo',
+    priority: guessPriority(text), desc: text + context, checklist: items,
+    images, unseen:true, source:{type:'slack', channel:ch.id, channelName: kind==='im' ? 'DM '+chName : chName, ts:m.ts, thread:m.thread_ts||m.ts, author, permalink, time:+m.ts*1000}
+  };
+  state.tasks.push(t);
+  return t;
+}
+function keepFiltered(m, info, text, author, why){
+  const slim = {ts:m.ts, thread_ts:m.thread_ts, user:m.user, files:(m.files||[]).filter(f=>/^(image|video)\//.test(f.mimetype||''))
+    .map(f=>({id:f.id, name:f.name, title:f.title, mimetype:f.mimetype, thumb_720:f.thumb_720, thumb_480:f.thumb_480, thumb_360:f.thumb_360, url_private:f.url_private, thumb_video:f.thumb_video, permalink:f.permalink}))};
+  const ch = info.ch;
+  const f = state.slack.filtered = (state.slack.filtered||[]).filter(x=>Date.now()-x.time < 14*864e5);
+  f.unshift({id:uid(), m:slim, info:{...info, ch:{id:ch.id, name:ch.name, kind:ch.kind, projectName:ch.projectName}}, text, author, why, time:+m.ts*1000});
+  f.length = Math.min(f.length, 60);
+  return f[0];
+}
+// Lần đầu có bộ lọc: việc Slack cũ chưa đụng tới mà rõ ràng không phải feedback thì chuyển vào "Đã lọc bỏ" (lấy lại được)
+function cleanupOldChatter(){
+  if(state.slack.cleanup1 || state.slack.smartFilter===false || !state.slack.me) return 0;
+  state.slack.cleanup1 = 1;
+  const myName = state.slack.me.name || '';
+  const old = state.tasks.filter(t=>t.source && t.source.type==='slack' && t.status==='todo' && !t.checklist.some(i=>i.done)
+    && Date.now()-(t.source.time||t.createdAt||0) < 14*864e5);
+  let n = 0;
+  for(const t of old){
+    const text = (t.desc||'').split('\n\n↳')[0];
+    const ms = (text.match(/@[^\s,.:]+/g)||[]).filter(x=>!/^@(here|channel|everyone)$/.test(x));
+    const toOther = ms.length>0 && !ms.some(x=>myName && myName.startsWith(x.slice(1))) && !/^DM /.test(t.source.channelName||'');
+    const j = judgeFeedback(text, (t.images||[]).length, {toOther});
+    if(j.verdict!=='not') continue;
+    moveToFiltered(t, j.why, ''); n++;
+  }
+  return n;
+}
+function moveToFiltered(t, why, learnedAs){
+  const text = (t.desc||'').split('\n\n↳')[0];
+  state.tasks = state.tasks.filter(x=>x.id!==t.id);
+  const f = state.slack.filtered = state.slack.filtered || [];
+  f.unshift({id:uid(), task:t, text, author:t.from, why, learnedAs, info:{chName:(t.source.channelName||'').replace(/^DM /,'')}, time:t.source.time||t.createdAt, m:{files:t.images||[]}});
+  f.length = Math.min(f.length, 60);
+}
+// "Không phải feedback" trên thẻ việc Slack: chuyển vào mục Đã lọc bỏ và Bit nhớ
+function notFeedback(id){
+  const t = state.tasks.find(x=>x.id===id); if(!t) return;
+  if(t.fbLearned) fbLearn((t.desc||'').split('\n\n↳')[0], true, -1);
+  fbLearn((t.desc||'').split('\n\n↳')[0], false);
+  moveToFiltered(t, 'bạn đánh dấu không phải feedback', 'not');
+  save(); render(); toast(tr('Đã chuyển vào “Đã lọc bỏ” – Bit sẽ nhớ kiểu tin này'));
+}
+// Quyết định cho một tin trong mục Đã lọc bỏ (từ nút trong danh sách hoặc câu hỏi của Bit)
+async function decideFiltered(id, isFb){
+  const f = state.slack.filtered||[], x = f.find(y=>y.id===id); if(!x) return;
+  fbTeach(x, isFb); x.ask = false;
+  if(isFb){
+    if(x.task){ x.task.unseen = true; x.task.fbLearned = 1; state.tasks.push(x.task); } else (await slackTask(x.m, x.info, x.text, x.author)).fbLearned = 1;
+    state.slack.filtered = f.filter(y=>y!==x); toast(tr('Đã thêm thành việc'));
+  } else x.why = 'bạn xác nhận không phải feedback';
+  save(); render();
+}
+window.__fbDecide = (id, isFb)=>decideFiltered(id, isFb).catch(e=>toast(tr('Lỗi Slack: ')+e.message));
+let filteredOpen = false;
+function renderFiltered(){
+  const box = $('#filteredBox'), f = state.slack.filtered||[];
+  if(state.view!=='slack' || !f.length){ box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  const nAsk = f.filter(x=>x.ask).length;
+  box.innerHTML = `<details${filteredOpen||nAsk?' open':''}><summary>🧹 ${tr('Bit đã lọc bỏ {n} tin không phải feedback',{n:f.length})}${nAsk?' · <b>'+tr('{n} tin Bit chưa chắc – bạn chọn giúp',{n:nAsk})+'</b>':''}</summary><ul>${f.map(x=>`
+    <li data-id="${x.id}"><div class="tx"><div>${x.ask?'❓ ':''}<b>${esc(x.author||'')}</b> · #${esc((x.info&&x.info.chName)||'')} · ${new Date(x.time).toLocaleString(LOC(),{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${x.m&&x.m.files&&x.m.files.length?' · 🖼 '+x.m.files.length:''}</div>
+      <div title="${esc(x.text)}">${esc(x.text)}</div><div class="why">${esc(tr(x.why||''))}</div></div>
+      <button data-fa>${tr('Là feedback → thêm việc')}</button>${x.ask?`<button data-fn>${tr('Không phải')}</button>`:''}<button class="x" data-fx title="${tr('Đúng là không phải feedback – xoá khỏi danh sách')}">×</button></li>`).join('')}</ul></details>`;
+  box.querySelector('details').ontoggle = e=>{ filteredOpen = e.target.open; };
+  box.querySelectorAll('li').forEach(li=>{
+    const id = li.dataset.id;
+    li.querySelector('[data-fx]').onclick = ()=>{ const x = (state.slack.filtered||[]).find(y=>y.id===id); if(x) fbTeach(x, false);
+      state.slack.filtered = (state.slack.filtered||[]).filter(y=>y.id!==id); save(); render(); };
+    const no = li.querySelector('[data-fn]'); if(no) no.onclick = ()=>window.__fbDecide(id, false);
+    li.querySelector('[data-fa]').onclick = e=>{ e.target.disabled = true; window.__fbDecide(id, true); };
+  });
+}
+
+// Việc Slack có ảnh nhưng chỉ lưu được link (bản cũ tải ảnh lỗi): đọc lại tin và tải lại ảnh, thử tối đa 2 lần mỗi việc
+async function fixSlackImages(){
+  // + việc Slack 7 ngày qua chưa có ảnh nào (bản cũ bỏ qua video): kiểm tra một lần
+  const todo = state.tasks.filter(t=>t.source && t.source.type==='slack' && t.source.ts && (t.imgTry||0) < 2 && (
+    ((t.images||[]).some(i=>!i.src) && Date.now()-(t.source.time||0) < 14*864e5) ||
+    (!(t.images||[]).length && !t.imgTry && Date.now()-(t.source.time||0) < 7*864e5)));
+  for(const t of todo.slice(0, 20)){
+    t.imgTry = (t.imgTry||0) + 1;
+    try{
+      const s = t.source;
+      const j = s.thread && s.thread!==s.ts ? await slackApi('conversations.replies', {channel:s.channel, ts:s.thread, limit:'200'})
+        : await slackApi('conversations.history', {channel:s.channel, latest:s.ts, oldest:s.ts, inclusive:'true', limit:'1'});
+      const m = (j.messages||[]).find(x=>x.ts===s.ts); if(!m) continue;
+      const files = (m.files||[]).filter(f=>/^(image|video)\//.test(f.mimetype||''));
+      if(!(t.images||[]).length){
+        t.images = [];
+        for(const f of files) t.images.push(await fetchSlackImage(f, (f.mimetype||'').startsWith('video/')));
+        continue;
+      }
+      for(let k=0;k<t.images.length;k++){
+        const im = t.images[k]; if(im.src) continue;
+        const nm = (im.name||'').replace(/^🎬 /,'');
+        const f = files.find(x=>(x.name||x.title)===nm) || files[k]; if(!f) continue;
+        const got = await fetchSlackImage(f, (f.mimetype||'').startsWith('video/'));
+        if(got.src) t.images[k] = got;
+      }
+    }catch(e){}
   }
 }
 
@@ -4939,6 +5220,14 @@ window.__mascot = (type, d)=>{
   lastInteract = Date.now();
   refreshMascot();
   if(type==='feedback'){ if(dailyBusy) return; if(planOpen()){ state.mascot.fbRemindAt = Date.now(); save(); refreshMascot(); return; } announceFeedback(d.list || [], false, d.src); return; }
+  if(type==='askFeedback'){
+    if(state.mascot.hidden || dailyBusy || isQuiet() || !d.x) return;
+    const x = d.x, txt = x.text.length>140 ? x.text.slice(0,140)+'…' : x.text;
+    setMood('surprised', 3000);
+    say(tr('Mình chưa chắc tin này của {name} có phải feedback cho bạn không:',{name:'<b>'+esc(x.author||'Slack')+'</b>'})+'<br><i>“'+esc(txt)+'”</i>',
+      [{label:tr('Là feedback'), primary:true, fn:()=>window.__fbDecide(x.id, true)}, {label:tr('Không phải'), fn:()=>window.__fbDecide(x.id, false)}], {ms:0});
+    return;
+  }
   if(type==='syncError' && dailyBusy){ dailyErr = String(d.msg||''); return; }
   if(type==='syncError'){
     const msg = tr('Mình không đọc được Slack: {e}. Kiểm tra lại token trong Cài đặt Slack nhé.',{e:esc(d.msg)});
@@ -5776,7 +6065,7 @@ function setupPip(w){
 function popIn(){ if(pipWin) pipWin.close(); }
 
 /* --- Ngôn ngữ: dịch chữ tĩnh trong HTML + đổi ngôn ngữ --- */
-const I18N_SKIP = '#replyText,#replyWhere,#replyLog,#replyImgs,#fbWhere,#fbLog,#fbImgs,#fbInfoTxt,#board,#projectList,#groupList,#nList,#nLog,#mText,#mActs,#syncLog,#reportLog,#toast,#rImgGrid,#imgGrid,#ckList,#sourceBox,#rStatus,#workerCode,#fromList,#projectNames,#langSel,script,style,code,textarea';
+const I18N_SKIP = '#filteredBox,#replyText,#replyWhere,#replyLog,#replyImgs,#fbWhere,#fbLog,#fbImgs,#fbInfoTxt,#board,#projectList,#groupList,#nList,#nLog,#mText,#mActs,#syncLog,#reportLog,#toast,#rImgGrid,#imgGrid,#ckList,#sourceBox,#rStatus,#workerCode,#fromList,#projectNames,#langSel,script,style,code,textarea';
 const staticNodes = [], staticAttrs = [];
 (function collectStatic(){
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

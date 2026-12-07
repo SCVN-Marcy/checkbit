@@ -1,5 +1,5 @@
 {
-  "version": "1.4",
-  "notes": "Lấy đủ feedback Slack cả trong thread cũ, mỗi feedback một việc riêng, kèm ảnh/video.",
+  "version": "1.5",
+  "notes": "Tải ảnh/video Slack vào việc. Bit tự lọc tin trò chuyện, hỏi khi chưa chắc và học từ lựa chọn của bạn.",
   "date": "2026-12-07"
 }
