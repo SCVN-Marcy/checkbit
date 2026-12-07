@@ -1035,7 +1035,7 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
             <input id="sHours" type="number" min="1" max="720"></div>
         </div>
         <label class="check"><input type="checkbox" id="sImagesOnly"> Chỉ tạo việc cho tin có từ khoá (bỏ qua tin chỉ có ảnh)</label>
-        <label class="check"><input type="checkbox" id="sOnlyMine" checked> Chỉ lấy feedback gửi cho tôi (có @nhắc tôi, tin nhắn riêng, hoặc trả lời trong thread của tôi)</label>
+        <label class="check"><input type="checkbox" id="sOnlyMine"> Chỉ lấy feedback gửi cho tôi (có @nhắc tôi, tin nhắn riêng, hoặc trả lời trong thread của tôi)</label>
         <label class="check"><input type="checkbox" id="sNotify" checked> Bit báo ngay khi có feedback mới (kèm thông báo trên màn hình, nhắc lại sau 15 phút nếu chưa xem)</label>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" type="button" id="sNotifyBtn">Cho phép thông báo trình duyệt</button><span class="hint" id="sNotifyState"></span></div>
         <label class="check"><input type="checkbox" id="sThreads" checked> Đọc cả trả lời trong thread – trả lời thêm vào checklist của thẻ gốc</label>
@@ -1262,7 +1262,7 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
 'use strict';
 const KEY = 'dailyTasksBoard.v1';
 // Phiên bản Checkbit + repo GitHub chứa bản mới nhất (build.sh và release.sh đọc 2 dòng này)
-const CHECKBIT_VERSION = '1.3';
+const CHECKBIT_VERSION = '1.4';
 const CHECKBIT_REPO = 'SCVN-Marcy/checkbit';
 // Đang chạy trong app Checkbit cho macOS (WKWebView có cầu nối "bit")?
 var IS_APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bit);
@@ -2755,6 +2755,7 @@ const I18N = {
 "Tin nhắn được gửi bằng tài khoản Slack của bạn, chỉ khi bạn bấm Gửi. Token cần thêm quyền": ["The message is sent from your Slack account, only when you press Send. The token also needs", "메시지는 보내기를 눌렀을 때만 내 Slack 계정으로 보내져요. 토큰에 필요한 권한:"],
 "Gửi vào thread": ["Send to thread", "스레드에 보내기"],
 "Góp ý cho Checkbit": ["Send feedback on Checkbit", "Checkbit 의견 보내기"],
+"Trả lời trong thread: “{t}”": ["Reply in the thread: “{t}”", "스레드 답장: “{t}”"],
 "Có bản Checkbit mới": ["A new Checkbit is available", "새 Checkbit이 있어요"],
 "Cập nhật lên {v}": ["Update to {v}", "{v}(으)로 업데이트"],
 "Tải bản {v}": ["Download {v}", "{v} 다운로드"],
@@ -3135,7 +3136,7 @@ function seed(){
       t('Video preview 15s','Trang (Marketing)',addDays(3),'todo','low','Cần bản dọc cho TikTok.',p2.id,
         ck(['Dựng bản dọc 9:16','Chèn subtitle tiếng Anh']))
     ],
-    slack:{token:'', team:'', groups:[], selected:[], keywords:DEFAULT_KEYWORDS, hours:24, keywordOnly:false, threads:true, onlyMine:true, notify:true, cursor:{}, seen:{}, lastSync:0},
+    slack:{token:'', team:'', groups:[], selected:[], keywords:DEFAULT_KEYWORDS, hours:24, keywordOnly:false, threads:true, onlyMine:false, notify:true, cursor:{}, seen:{}, lastSync:0},
     userCache:{}
   };
 }
@@ -3756,15 +3757,18 @@ function makeTitle(text){
 // Trả lời kiểu "ok / cảm ơn / 👍" thì không phải feedback
 const isAck = s => { const t = String(s||'').trim().toLowerCase();
   return t.length < 4 || /^(?:(?:ok+e?|okay|ừ+|uh|yes|ye|sure|great|nice|cool|got|it|thanks?|thank|you|thx|tks|ty|cảm|cám|ơn|noted|done|đã|xong|nhé|nha|nhá|ạ|em|anh|chị|bạn|네+|넵|넹|예|감사합니다|감사해요|감사|고마워요|고마워|확인했습니다|확인|알겠습니다|ㅇㅋ|오케이|좋아요|👍|:\+1:|:ok_hand:|:pray:)[\s!.,]*)+$/iu.test(t); };
-async function fetchSlackImage(f){
-  const url = f.thumb_720 || f.thumb_480 || f.thumb_360 || f.url_private;
+async function fetchSlackImage(f, video){
+  // video: lấy ảnh xem trước (thumb_video), bấm vào mở video trên Slack
+  const url = video ? f.thumb_video : (f.thumb_720 || f.thumb_480 || f.thumb_360 || f.url_private);
+  const nm = (video ? '🎬 ' : '') + (f.name || f.title || tr('Ảnh'));
+  if(!url) return {src:'', name:nm, link:f.permalink || ''};
   try{
     const r = await fetch(url, {headers:{Authorization:'Bearer '+state.slack.token}});
     if(!r.ok) throw 0;
     const blob = await r.blob(); if(!blob.type.startsWith('image/')) throw 0;
-    return {src: await compressImage(new File([blob], f.name||'img', {type:blob.type})), name:f.name, link:f.permalink};
+    return {src: await compressImage(new File([blob], f.name||'img', {type:blob.type})), name:nm, link:f.permalink};
   }catch(e){
-    return {src:'', name:f.name||f.title||tr('Ảnh'), link:f.permalink || url};
+    return {src:'', name:nm, link:f.permalink || url};
   }
 }
 // Chỉ những nhóm người dùng đã chọn ở bước 2 mới được đọc
@@ -3798,15 +3802,23 @@ async function syncSlack(verbose, auto){
         const j = await slackApi('conversations.history', {channel:ch.id, oldest, limit:'200', ...(cursor?{cursor}:{})});
         msgs.push(...j.messages); cursor = j.response_metadata?.next_cursor;
       }while(cursor);
+      const myThreads = new Set(), threadHead = {};
       if(state.slack.threads){
-        // thread của tin mới + thread của các thẻ Slack trong 7 ngày gần đây (để bắt feedback bổ sung)
-        const known = state.tasks.filter(t=>t.source && t.source.channel===ch.id && t.source.ts && Date.now()-(t.source.time||0) < 7*864e5).map(t=>t.source.ts);
+        // thread của tin mới + thread của các thẻ Slack trong 7 ngày gần đây
+        const known = state.tasks.filter(t=>t.source && t.source.channel===ch.id && t.source.ts && Date.now()-(t.source.time||0) < 7*864e5).map(t=>t.source.thread||t.source.ts);
         const parents = new Set([...msgs.filter(m=>m.reply_count).map(m=>m.ts), ...known]);
+        // + thread cũ (tin gốc trong 14 ngày) có trả lời mới sau lần đồng bộ trước
+        try{
+          const h = await slackApi('conversations.history', {channel:ch.id, oldest:String(Date.now()/1000 - 14*86400), limit:'200'});
+          h.messages.forEach(x=>{ if(x.reply_count && x.latest_reply && +x.latest_reply > +oldest) parents.add(x.ts); });
+        }catch(e){ if(verbose) log('! '+e.message); }
         const have = new Set(msgs.map(m=>m.ts));
         for(const ts of parents){
           try{
-            const r = await slackApi('conversations.replies', {channel:ch.id, ts, oldest, limit:'200'});
-            r.messages.forEach(x=>{ if(x.ts!==ts && !have.has(x.ts)){ have.add(x.ts); msgs.push(x); } });
+            const r = await slackApi('conversations.replies', {channel:ch.id, ts, limit:'200'});
+            if(r.messages.some(x=>x.user===me.user_id)) myThreads.add(ts);     // thread bạn đã tham gia
+            const head = r.messages.find(x=>x.ts===ts); if(head) threadHead[ts] = head;
+            r.messages.forEach(x=>{ if(x.ts!==ts && +x.ts > +oldest && !have.has(x.ts)){ have.add(x.ts); msgs.push(x); } });
           }catch(e){ if(verbose) log('! thread '+ts+': '+e.message); }
         }
       }
@@ -3826,31 +3838,25 @@ async function syncSlack(verbose, auto){
         const isReply = m.thread_ts && m.thread_ts!==m.ts;
         const parent = isReply ? parentTask(m.thread_ts) : null;
         // Feedback "gửi cho tôi": DM / nhóm chat riêng, có @nhắc tôi, hoặc trả lời trong thread của tôi / thread đã thành thẻ
+        const head = isReply ? (threadHead[m.thread_ts] || byTs[m.thread_ts]) : null;
         const forMe = kind==='im' || kind==='mpim' || (m.text||'').includes('<@'+me.user_id+'>') ||
-          (isReply && (parent || (byTs[m.thread_ts]||{}).user===me.user_id || (m.parent_user_id===me.user_id)));
+          (isReply && (parent || myThreads.has(m.thread_ts) || (head||{}).user===me.user_id || m.parent_user_id===me.user_id));
         if(state.slack.onlyMine && !forMe){ skippedNotMine++; continue; }
         const imgFiles = (m.files||[]).filter(f=>(f.mimetype||'').startsWith('image/'));
-        if(!isFeedback(m.text, imgFiles.length>0) && !parent) continue;
+        const vidFiles = (m.files||[]).filter(f=>(f.mimetype||'').startsWith('video/'));
+        if(!isFeedback(m.text, imgFiles.length>0)) continue;
         const text = await cleanText(m.text);
+        if(isReply && !imgFiles.length && isAck(text)) continue;   // "ok", "dạ" trong thread
         const author = await userName(m.user);
         const images = [];
         for(const f of imgFiles) images.push(await fetchSlackImage(f));
+        for(const f of vidFiles) images.push(await fetchSlackImage(f, true));
         state.slack.seen[key] = 1;
         const items = text ? splitItems(text) : [];
         if(!items.length && images.length) items.push({id:uid(), text:tr('Sửa theo ảnh đính kèm'), done:false, doneAt:null});
-
-        if(parent){
-          // Trả lời trong thread → thêm vào checklist của thẻ gốc
-          if(!imgFiles.length && isAck(text)) continue;
-          parent.checklist.push(...items); parent.images.push(...images); parent.unseen = true;
-          const ex = fresh.find(f=>f.id===parent.id);
-          if(ex) ex.items += items.length;
-          else { fresh.push({id:parent.id, from:author, title:parent.title, items:items.length, reply:true}); created++; }
-          parent.desc = (parent.desc ? parent.desc+'\n\n' : '') + text + (author?`\n— ${author}`:'');
-          if(parent.status==='done'){ parent.status = 'progress'; parent.completedAt = null; }
-          if(verbose) log(tr('↳ +{n} mục vào “{title}”',{n:items.length, title:parent.title}));
-          continue;
-        }
+        // mỗi tin feedback (kể cả trả lời trong thread) là một việc riêng; ghi lại thread gốc để biết ngữ cảnh
+        let context = '';
+        if(isReply && head){ const ht = await cleanText(head.text); if(ht) context = '\n\n↳ '+tr('Trả lời trong thread: “{t}”',{t:ht.length>140 ? ht.slice(0,140)+'…' : ht}); }
         let permalink = '';
         try{ permalink = (await slackApi('chat.getPermalink',{channel:ch.id, message_ts:m.ts})).permalink; }catch(e){}
         const lines0 = text.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -3861,7 +3867,7 @@ async function syncSlack(verbose, auto){
         state.tasks.push({
           id:uid(), createdAt:Date.now(), projectId,
           title, from: author, due: guessDue(text), status:'todo',
-          priority: guessPriority(text), desc: text, checklist: items,
+          priority: guessPriority(text), desc: text + context, checklist: items,
           images, unseen:true, source:{type:'slack', channel:ch.id, channelName: kind==='im' ? 'DM '+chName : chName, ts:m.ts, thread:m.thread_ts||m.ts, author, permalink, time:+m.ts*1000}
         });
         fresh.push({id:state.tasks[state.tasks.length-1].id, from:author, title, items:items.length});
@@ -3926,6 +3932,13 @@ function importPasted(){
 }
 
 // Auto sync every 5 minutes while the page is open
+// Bản 1.4: lấy mọi feedback trong kênh đã chọn (không chỉ tin @nhắc bạn) + lấy lại feedback 4 ngày qua đã bị bỏ sót (tin đã có thì không lấy trùng)
+if(!state.slack.migr14){
+  state.slack.migr14 = 1; state.slack.onlyMine = false;
+  const back = String(Date.now()/1000 - 4*86400);
+  for(const ch of state.slack.selected){ const c = state.slack.cursor[ch.id]; if(!c || +c > +back) state.slack.cursor[ch.id] = back; }
+  save();
+}
 const autoSync = ()=>{ if(state.slack.token && state.slack.selected.length) syncSlack(false, true); };
 setInterval(autoSync, 3*60*1000);
 setTimeout(autoSync, 4000);
