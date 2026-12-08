@@ -827,6 +827,16 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
 .data-row{display:flex;gap:8px;flex-wrap:wrap}
 .data-row button{flex:1;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 10px;font-size:12.5px;font-weight:600;cursor:pointer}
 .data-row button:hover{background:var(--hover)}
+.mem{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.mem .top{display:flex;justify-content:space-between;font-weight:600}
+.mem .bar{height:8px;border-radius:999px;background:var(--hover);overflow:hidden}
+.mem .bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.mem.warn .bar i{background:#e5484d}
+.mem.warn .top span:last-child{color:#e5484d}
+.mem .row{display:flex;justify-content:space-between;color:var(--muted)}
+.mem button{margin-top:2px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:7px 10px;font-size:12.5px;font-weight:600;cursor:pointer}
+.mem button:hover:not(:disabled){background:var(--hover)}
+.mem button:disabled{opacity:.55;cursor:default}
 
 @media (max-width:900px){
   .sidebar{display:none}
@@ -846,7 +856,7 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
 /* Áp theme ngay khi tải trang để không bị nháy màu */
 (function(){
   try{
-    var t = (JSON.parse(localStorage.getItem('dailyTasksBoard.v1')) || {}).theme || {};
+    var t = (window.__dataBoot || JSON.parse(localStorage.getItem('dailyTasksBoard.v1')) || {}).theme || {};
     var mode = t.mode || 'light';
     if(mode === 'system') mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', mode);
@@ -894,6 +904,8 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
           <h4>Dữ liệu</h4>
           <div class="data-row"><button type="button" id="exportBtn">Xuất dữ liệu</button><button type="button" id="importBtn">Nhập dữ liệu</button></div>
           <input type="file" id="importFile" accept="application/json,.json" hidden>
+          <h4>Bộ nhớ</h4>
+          <div class="mem" id="memBox"></div>
         </div>
       </div>
     <button class="btn slack" id="topSyncBtn">
@@ -1274,7 +1286,7 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
 'use strict';
 const KEY = 'dailyTasksBoard.v1';
 // Phiên bản Checkbit + repo GitHub chứa bản mới nhất (build.sh và release.sh đọc 2 dòng này)
-const CHECKBIT_VERSION = '1.5';
+const CHECKBIT_VERSION = '1.6';
 const CHECKBIT_REPO = 'SCVN-Marcy/checkbit';
 // Đang chạy trong app Checkbit cho macOS (WKWebView có cầu nối "bit")?
 var IS_APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bit);
@@ -1294,6 +1306,26 @@ const DEFAULT_KEYWORDS = 'sửa, fix, chỉnh, đổi, lỗi, bug, feedback, fb,
    Khoá = câu tiếng Việt; giá trị = [English, 한국어]
    ========================================================== */
 const I18N = {
+"Không ghi được dữ liệu ra ổ máy – Bit vẫn giữ bản trong app.": ["Couldn't write data to disk – Bit still keeps a copy in the app.", "데이터를 디스크에 저장하지 못했습니다 – Bit가 앱 안에 사본을 보관하고 있어요."],
+"Không đọc được ảnh trên ổ": ["Couldn't read the image from disk", "디스크에서 이미지를 읽지 못했습니다"],
+"Bit lưu trên ổ máy": ["Bit's data on disk", "디스크에 저장된 Bit 데이터"],
+"Ảnh ({n} ảnh)": ["Images ({n})", "이미지 ({n}개)"],
+"Việc, cài đặt, báo cáo": ["Tasks, settings, reports", "할 일, 설정, 리포트"],
+"Bản dự phòng trong app": ["Backup copy in the app", "앱 안의 예비 사본"],
+"Mở thư mục dữ liệu": ["Open data folder", "데이터 폴더 열기"],
+"Xoá ảnh của {n} việc đã xong": ["Remove images from {n} finished tasks", "완료한 할 일 {n}개의 이미지 삭제"],
+"Bộ nhớ": ["Storage", "저장 공간"],
+"Xem bộ nhớ": ["View storage", "저장 공간 보기"],
+"Bộ nhớ của Bit đầy – thay đổi mới chưa được lưu. Mở Theme › Bộ nhớ để dọn.": ["Bit's storage is full – new changes aren't saved. Open Theme › Storage to clean up.", "Bit 저장 공간이 가득 찼습니다 – 새 변경 사항이 저장되지 않았습니다. 테마 › 저장 공간에서 정리하세요."],
+"Bộ nhớ của Bit đã dùng {p}% – nên dọn bớt ảnh ở việc đã xong.": ["Bit's storage is {p}% used – consider removing images from finished tasks.", "Bit 저장 공간을 {p}% 사용 중입니다 – 완료한 할 일의 이미지를 정리하세요."],
+"Bit đang dùng {u} / {m} MB": ["Bit uses {u} / {m} MB", "Bit 사용량 {u} / {m} MB"],
+"Ảnh trong việc ({n} ảnh)": ["Task images ({n})", "할 일 이미지 ({n}개)"],
+"Tin đã lọc bỏ": ["Filtered messages", "걸러낸 메시지"],
+"Việc, cài đặt, khác": ["Tasks, settings, other", "할 일, 설정, 기타"],
+"Xoá ảnh của {n} việc đã xong (−{u} MB)": ["Remove images from {n} finished tasks (−{u} MB)", "완료한 할 일 {n}개의 이미지 삭제 (−{u} MB)"],
+"Không có ảnh nào ở việc đã xong": ["No images in finished tasks", "완료한 할 일에 이미지가 없습니다"],
+"Xoá ảnh đã lưu trong {n} việc đã xong? Ảnh lấy từ Slack/Notion vẫn còn link để mở lại; ảnh bạn tự thêm sẽ mất.": ["Remove saved images from {n} finished tasks? Slack/Notion images keep a link to reopen them; images you added yourself will be lost.", "완료한 할 일 {n}개에 저장된 이미지를 삭제할까요? Slack/Notion 이미지는 다시 열 수 있는 링크가 남고, 직접 추가한 이미지는 사라집니다."],
+"Đã dọn ảnh – Bit nhẹ hơn rồi": ["Images removed – Bit is lighter now", "이미지를 정리했습니다 – Bit가 가벼워졌어요"],
 "Việc hôm nay": [
 "Today",
 "오늘 할 일"
@@ -3189,6 +3221,10 @@ function seed(){
 }
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY)); } catch(e) { state = null; }
+// App 1.6+: dữ liệu chính nằm trong file trên ổ (data.json); bộ nhớ trang chỉ là bản dự phòng – lấy bản mới hơn
+const DISK = IS_APP && !!(window.__appInfo && window.__appInfo.disk);
+const fileBoot = DISK && window.__dataBoot && Array.isArray(window.__dataBoot.tasks) ? window.__dataBoot : null;
+if(fileBoot && (!state || !Array.isArray(state.tasks) || !((state.savedAt||0) > (fileBoot.savedAt||0)))) state = fileBoot;
 if(!state || !Array.isArray(state.tasks)) state = seed();
 state.slack = Object.assign(seed().slack, state.slack || {});
 state.userCache = state.userCache || {};
@@ -3221,10 +3257,146 @@ function syncKeychain(){
   }
 }
 function save(){
+  if(window.__importing) return;                         // đang nhập dữ liệu: không ghi đè bản vừa nhập
   if(typeof nSchedulePush==='function') nSchedulePush();   // tích ở Checkbit → tích trong Notion
   syncKeychain();
-  try { localStorage.setItem(KEY, JSON.stringify(kcSaved ? stripTokens(state) : state)); }
-  catch(e){ toast(tr('Bộ nhớ trình duyệt đầy – hãy xoá bớt ảnh trong các việc.')); }
+  if(DISK) imgsToDisk();
+  state.savedAt = Date.now();
+  const data = ()=>JSON.stringify(kcSaved ? stripTokens(state) : state);
+  if(DISK) diskSave(JSON.stringify(stripTokens(state)));    // file trên ổ không bao giờ chứa token
+  try { localStorage.setItem(KEY, data()); }
+  catch(e){
+    if(compactFiltered()){ try{ localStorage.setItem(KEY, data()); return; }catch(_){} }
+    if(!DISK) memFull();                                   // app: file trên ổ vẫn giữ đủ dữ liệu
+  }
+}
+/* --- App: lưu ra ổ (~/Library/Application Support/Checkbit) – data.json + mỗi ảnh một file --- */
+let diskData = '', diskTimer = 0;
+function diskSave(d){ diskData = d; clearTimeout(diskTimer); diskTimer = setTimeout(diskFlush, 250); }
+function diskFlush(){ clearTimeout(diskTimer); if(!diskData) return; appPost({cmd:'dataSave', data:diskData}); diskData = ''; }
+addEventListener('pagehide', diskFlush);
+let diskAck = null;
+window.__dataSaved = r=>{
+  if(diskAck){ const f = diskAck; diskAck = null; f(r); }
+  if(!r.ok && Date.now()-(window.__dataSaved.t||0) > 60000){ window.__dataSaved.t = Date.now(); toast(tr('Không ghi được dữ liệu ra ổ máy – Bit vẫn giữ bản trong app.')); }
+};
+const IMG_DATA = /^data:image\/(jpeg|png|gif|webp);base64,/;
+const isDiskImg = src=>/^cbimg:\/\/img\//.test(src||'');
+const diskName = src=>String(src||'').replace(/^cbimg:\/\/img\//, '');
+function imgToDisk(im){
+  const m = im && IMG_DATA.exec(im.src||''); if(!m) return;
+  const name = (uid()+Math.random().toString(36).slice(2,6)).toLowerCase().replace(/[^a-z0-9]/g,'') + '.' + (m[1]==='jpeg' ? 'jpg' : m[1]);
+  appPost({cmd:'imgSave', name, b64:im.src.slice(m[0].length)});
+  im.src = 'cbimg://img/'+name;
+}
+// Mọi chỗ giữ ảnh lâu dài: việc, daily report, việc trong "Đã lọc bỏ"
+function eachStoredImg(o, f){
+  for(const t of o.tasks||[]) (t.images||[]).forEach(f);
+  for(const r of Object.values(o.reports||{})) ((r && r.images)||[]).forEach(f);
+  for(const x of (o.slack && o.slack.filtered)||[]) ((x.task && x.task.images)||[]).forEach(f);
+}
+function imgsToDisk(){ eachStoredImg(state, imgToDisk); }
+// Đọc ảnh trên ổ (để gửi lên Slack, xuất dữ liệu)
+const imgWait = {};
+window.__imgRead = r=>{ const f = imgWait[r.name]; if(f){ delete imgWait[r.name]; f(r); } };
+function diskImg(src){
+  const name = diskName(src);
+  return new Promise(res=>{ imgWait[name] = res; appPost({cmd:'imgRead', name}); setTimeout(()=>{ if(imgWait[name]===res){ delete imgWait[name]; res({ok:false}); } }, 20000); });
+}
+async function imgBlob(src){
+  if(!isDiskImg(src)) return (await fetch(src)).blob();
+  const r = await diskImg(src); if(!r.ok) throw new Error(tr('Không đọc được ảnh trên ổ'));
+  const bin = atob(r.b64), u8 = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], {type:r.type});
+}
+// Dọn ảnh không còn việc nào dùng (app xoá sau 15 ngày, để bản sao lưu vẫn mở được)
+if(DISK) setTimeout(()=>{ const names = []; eachStoredImg(state, im=>{ if(isDiskImg(im.src)) names.push(diskName(im.src)); }); appPost({cmd:'imgKeep', names}); }, 30000);
+/* --- Bộ nhớ của Bit (localStorage ~5 MB; mỗi ký tự tính 2 byte) – xem/dọn ở Theme › Bộ nhớ --- */
+const MEM_MAX = 5e6;
+const memSize = ()=>JSON.stringify(kcSaved ? stripTokens(state) : state).length;
+const memMB = n=>(n*2/1e6).toFixed(n*2 < 1e5 ? 2 : 1);
+const memPct = n=>Math.min(100, Math.round(n*2/MEM_MAX*100));
+function slimImgs(imgs){ return (imgs||[]).map(i=>({src:'', name:i.name||'', link:i.link||''})); }
+// Việc trong "Đã lọc bỏ" không giữ ảnh (bản 1.5 lưu ảnh 2 lần ở đây → đầy bộ nhớ); khi lấy lại việc, ảnh được tải lại từ Slack
+function compactFiltered(){
+  let n = 0;
+  for(const x of (state.slack && state.slack.filtered) || []){
+    if(!x.task) continue;
+    if((x.task.images||[]).some(i=>i.src)){ x.task.images = slimImgs(x.task.images); x.task.imgTry = 0; n++; }
+    if(x.m && (x.m.files||[]).some(f=>f.src!==undefined)){ x.m = {files:x.m.files.map(f=>({name:f.name||''}))}; n++; }
+  }
+  return n;
+}
+function memSay(msg){
+  if(appBit() && window.__mascotReady && !planOpen()){ setMood('worried', 4000); say(esc(msg), [{label:tr('Xem bộ nhớ'), primary:true, main:true, fn:openMem}, {label:tr('Để sau'), fn:()=>{}}], {ms:0}); }
+  else toast(msg);
+}
+function memFull(){
+  if(Date.now()-(memFull.t||0) < 60000) return; memFull.t = Date.now();
+  memSay(tr('Bộ nhớ của Bit đầy – thay đổi mới chưa được lưu. Mở Theme › Bộ nhớ để dọn.'));
+}
+function memCheck(){
+  if(DISK || state.memWarn===today()) return;
+  const p = memPct(memSize()); if(p < 85) return;
+  state.memWarn = today(); save();
+  memSay(tr('Bộ nhớ của Bit đã dùng {p}% – nên dọn bớt ảnh ở việc đã xong.',{p}));
+}
+function openMem(){
+  const go = ()=>{ renderMem(); $('#themePop').classList.add('open'); };
+  if(appBit()){ ensureBoard(); setTimeout(go, 400); } else go();
+}
+let diskInfo = null;
+window.__dataInfo = r=>{ diskInfo = r; if($('#themePop').classList.contains('open')) renderMem(true); };
+function renderMem(fromDisk){
+  const box = $('#memBox'); if(!box) return;
+  if(DISK) return renderDiskMem(fromDisk);
+  const all = memSize();
+  let img = 0, nImg = 0, doneImg = 0, nDone = 0;
+  for(const t of state.tasks){
+    let has = false;
+    for(const i of t.images||[]){ const n = (i.src||'').length; if(!n) continue; img += n; nImg++; if(t.status==='done'){ doneImg += n; has = true; } }
+    if(has) nDone++;
+  }
+  const fl = JSON.stringify((state.slack && state.slack.filtered)||[]).length, rp = JSON.stringify(state.reports||{}).length, p = memPct(all);
+  box.className = 'mem' + (p >= 80 ? ' warn' : '');
+  box.innerHTML = `<div class="top"><span>${tr('Bit đang dùng {u} / {m} MB',{u:memMB(all), m:MEM_MAX/1e6})}</span><span>${p}%</span></div>
+    <div class="bar"><i style="width:${p}%"></i></div>
+    <div class="row"><span>${tr('Ảnh trong việc ({n} ảnh)',{n:nImg})}</span><span>${memMB(img)} MB</span></div>
+    <div class="row"><span>${tr('Tin đã lọc bỏ')}</span><span>${memMB(fl)} MB</span></div>
+    <div class="row"><span>${tr('Daily report')}</span><span>${memMB(rp)} MB</span></div>
+    <div class="row"><span>${tr('Việc, cài đặt, khác')}</span><span>${memMB(Math.max(0, all-img-fl-rp))} MB</span></div>
+    <button type="button" id="memClean"${nDone?'':' disabled'}>${nDone ? tr('Xoá ảnh của {n} việc đã xong (−{u} MB)',{n:nDone, u:memMB(doneImg)}) : tr('Không có ảnh nào ở việc đã xong')}</button>`;
+  $('#memClean').onclick = cleanDoneImages;
+}
+function renderDiskMem(fromDisk){
+  const box = $('#memBox');
+  if(!fromDisk) appPost({cmd:'dataInfo'});
+  let nDone = 0;
+  for(const t of state.tasks) if(t.status==='done' && (t.images||[]).some(i=>i.src)) nDone++;
+  const B = n=>(n/1e6).toFixed(n < 1e5 ? 2 : 1), d = diskInfo, ls = memSize();
+  box.className = 'mem';
+  box.innerHTML = `<div class="top"><span>${tr('Bit lưu trên ổ máy')}</span><span>${d ? B(d.data + d.imgs)+' MB' : '…'}</span></div>
+    <div class="row"><span>${tr('Ảnh ({n} ảnh)',{n:d ? d.n : '…'})}</span><span>${d ? B(d.imgs)+' MB' : '…'}</span></div>
+    <div class="row"><span>${tr('Việc, cài đặt, báo cáo')}</span><span>${d ? B(d.data)+' MB' : '…'}</span></div>
+    <div class="row"><span>${tr('Bản dự phòng trong app')}</span><span>${memMB(ls)} / ${MEM_MAX/1e6} MB</span></div>
+    <div class="row"><span title="${esc(d ? d.dir : '')}">${esc(d ? d.dir : '')}</span></div>
+    <button type="button" id="memReveal">${tr('Mở thư mục dữ liệu')}</button>
+    <button type="button" id="memClean"${nDone?'':' disabled'}>${nDone ? tr('Xoá ảnh của {n} việc đã xong',{n:nDone}) : tr('Không có ảnh nào ở việc đã xong')}</button>`;
+  $('#memReveal').onclick = ()=>appPost({cmd:'dataReveal'});
+  $('#memClean').onclick = cleanDoneImages;
+}
+function cleanDoneImages(){
+  const ts = state.tasks.filter(t=>t.status==='done' && (t.images||[]).some(i=>i.src));
+  if(!ts.length) return;
+  if(!confirm(tr('Xoá ảnh đã lưu trong {n} việc đã xong? Ảnh lấy từ Slack/Notion vẫn còn link để mở lại; ảnh bạn tự thêm sẽ mất.',{n:ts.length}))) return;
+  const gone = [];
+  for(const t of ts){
+    for(const i of t.images) if(isDiskImg(i.src)) gone.push(diskName(i.src));
+    t.images = t.images.filter(i=>!i.src || i.link).map(i=>i.src ? {src:'', name:i.name||'', link:i.link} : i); t.imgTry = 2;
+  }
+  if(DISK && gone.length) appPost({cmd:'imgDel', names:gone});
+  save(); render(); renderMem(); toast(tr('Đã dọn ảnh – Bit nhẹ hơn rồi'));
 }
 function toast(msg){
   if(appBit() && window.__mascotReady){ if(!planOpen()) say(esc(msg), [], {ms:3500}); return; }
@@ -4109,7 +4281,8 @@ function moveToFiltered(t, why, learnedAs){
   const text = (t.desc||'').split('\n\n↳')[0];
   state.tasks = state.tasks.filter(x=>x.id!==t.id);
   const f = state.slack.filtered = state.slack.filtered || [];
-  f.unshift({id:uid(), task:t, text, author:t.from, why, learnedAs, info:{chName:(t.source.channelName||'').replace(/^DM /,'')}, time:t.source.time||t.createdAt, m:{files:t.images||[]}});
+  const task = {...t, images:slimImgs(t.images), imgTry:0};   // không giữ ảnh ở đây (tốn bộ nhớ); lấy lại việc thì tải lại ảnh
+  f.unshift({id:uid(), task, text, author:t.from, why, learnedAs, info:{chName:(t.source.channelName||'').replace(/^DM /,'')}, time:t.source.time||t.createdAt, m:{files:(t.images||[]).map(i=>({name:i.name||''}))}});
   f.length = Math.min(f.length, 60);
 }
 // "Không phải feedback" trên thẻ việc Slack: chuyển vào mục Đã lọc bỏ và Bit nhớ
@@ -4220,6 +4393,9 @@ if(!state.slack.migr14){
   for(const ch of state.slack.selected){ const c = state.slack.cursor[ch.id]; if(!c || +c > +back) state.slack.cursor[ch.id] = back; }
   save();
 }
+// Bản 1.6: thu gọn mục "Đã lọc bỏ" (bản 1.5 lưu ảnh ở đây làm đầy bộ nhớ) + nhắc khi bộ nhớ gần đầy
+if(compactFiltered()) save();
+setTimeout(memCheck, 15000); setInterval(memCheck, 30*60*1000);
 const autoSync = ()=>{ if(state.slack.token && state.slack.selected.length) syncSlack(false, true); };
 setInterval(autoSync, 3*60*1000);
 setTimeout(autoSync, 4000);
@@ -4818,7 +4994,7 @@ $('#rSlackBtn').onclick = ()=>withBtn($('#rSlackBtn'), tr('Đang gửi…'), asy
     }else{
       const files = [];
       for(const [i, im] of imgs.entries()){
-        const blob = await (await fetch(im.src)).blob();
+        const blob = await imgBlob(im.src);
         const name = String(im.name||('anh-'+(i+1))).replace(/\.[a-z0-9]+$/i,'') + '.jpg';
         const u = await slackApi('files.getUploadURLExternal', {filename:name, length:String(blob.size)});
         const fd = new FormData(); fd.append('file', blob, name);
@@ -4958,7 +5134,7 @@ $('#modeSeg').addEventListener('click', e=>{
 });
 $('#themeReset').onclick = ()=>{ state.theme = {...DEFAULT_THEME}; save(); applyTheme(); };
 darkMQ.addEventListener?.('change', ()=>{ if(state.theme.mode==='system') applyTheme(); });
-$('#themeBtn').onclick = e=>{ e.stopPropagation(); $('#themePop').classList.toggle('open'); };
+$('#themeBtn').onclick = e=>{ e.stopPropagation(); if($('#themePop').classList.toggle('open')) renderMem(); };
 document.addEventListener('mousedown', e=>{ if(!e.target.closest('.theme-wrap')) $('#themePop').classList.remove('open'); });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') $('#themePop').classList.remove('open'); });
 applyTheme();
@@ -5792,7 +5968,7 @@ $('#replySend').onclick = ()=>withBtn($('#replySend'), tr('Đang gửi…'), asy
     else{
       const files = [];
       for(const [i, im] of replyImgs.entries()){
-        const blob = await (await fetch(im.src)).blob();
+        const blob = await imgBlob(im.src);
         const name = String(im.name||('anh-'+(i+1)+'.png'));
         const u = await slackApi('files.getUploadURLExternal', {filename:name, length:String(blob.size)});
         const fd = new FormData(); fd.append('file', blob, name);
@@ -5890,7 +6066,7 @@ $('#fbSend').onclick = ()=>withBtn($('#fbSend'), tr('Đang gửi…'), async ()=
     if(fbImgs.length){
       const files = [];
       for(const [i, im] of fbImgs.entries()){
-        const blob = await (await fetch(im.src)).blob();
+        const blob = await imgBlob(im.src);
         const name = String(im.name||('anh-'+(i+1)+'.png'));
         const u = await slackApi('files.getUploadURLExternal', {filename:name, length:String(blob.size)});
         const fd = new FormData(); fd.append('file', blob, name);
@@ -5973,15 +6149,20 @@ window.__backupDone = r=>{ state.backupDir = r.dir; save(); if(!r.ok) toast(tr('
 if(inApp()){ setTimeout(autoBackup, 20000); setInterval(autoBackup, 30*60*1000); }
 
 /* --- Xuất / nhập dữ liệu (chuyển Checkbit giữa Chrome và app) --- */
-function exportData(){
+async function exportData(){
   if(!confirm(tr('File xuất ra chứa toàn bộ việc và cài đặt, không kèm token Slack/Notion (nhập lại token ở máy mới). Tiếp tục?'))) return;
-  const name = 'checkbit-data-'+today()+'.json', data = JSON.stringify(stripTokens(state));
+  const out = JSON.parse(JSON.stringify(stripTokens(state)));
+  if(DISK){                                            // ảnh trên ổ → nhét lại vào file xuất để mở được ở máy/trình duyệt khác
+    const ims = []; eachStoredImg(out, im=>{ if(isDiskImg(im.src)) ims.push(im); });
+    for(const im of ims){ const r = await diskImg(im.src); im.src = r.ok ? 'data:'+r.type+';base64,'+r.b64 : ''; }
+  }
+  const name = 'checkbit-data-'+today()+'.json', data = JSON.stringify(out);
   if(IS_APP){ appPost({cmd:'save', name, data}); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:'application/json'})); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   toast(tr('Đã xuất {f} vào thư mục Tải về',{f:name}));
 }
-$('#exportBtn').onclick = exportData;
+$('#exportBtn').onclick = ()=>exportData().catch(e=>toast(e.message));
 $('#importBtn').onclick = ()=>$('#importFile').click();
 $('#importFile').addEventListener('change', e=>{
   const f = e.target.files[0]; e.target.value = ''; if(!f) return;
@@ -5990,6 +6171,15 @@ $('#importFile').addEventListener('change', e=>{
     let d; try{ d = JSON.parse(rd.result); }catch(err){ d = null; }
     if(!d || !Array.isArray(d.tasks)) return toast(tr('File này không phải dữ liệu Checkbit'));
     if(!confirm(tr('Thay toàn bộ dữ liệu hiện tại bằng file này ({n} việc)?',{n:d.tasks.length}))) return;
+    d.savedAt = Date.now();
+    if(DISK){                                          // app: ghi ra ổ, chờ ghi xong rồi tải lại trang (ảnh được tách ra file ở lần lưu đầu)
+      try{ localStorage.removeItem(KEY); }catch(err){}
+      diskData = ''; clearTimeout(diskTimer);
+      window.__importing = true;
+      diskAck = r=>{ if(r.ok) appPost({cmd:'reload'}); else { window.__importing = false; toast(tr('Không ghi được dữ liệu ra ổ máy – Bit vẫn giữ bản trong app.')); } };
+      appPost({cmd:'dataSave', data:JSON.stringify(stripTokens(d))});
+      return;
+    }
     try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(err){ return toast(tr('Bộ nhớ trình duyệt đầy – hãy xoá bớt ảnh trong các việc.')); }
     location.reload();
   };
@@ -6065,7 +6255,7 @@ function setupPip(w){
 function popIn(){ if(pipWin) pipWin.close(); }
 
 /* --- Ngôn ngữ: dịch chữ tĩnh trong HTML + đổi ngôn ngữ --- */
-const I18N_SKIP = '#filteredBox,#replyText,#replyWhere,#replyLog,#replyImgs,#fbWhere,#fbLog,#fbImgs,#fbInfoTxt,#board,#projectList,#groupList,#nList,#nLog,#mText,#mActs,#syncLog,#reportLog,#toast,#rImgGrid,#imgGrid,#ckList,#sourceBox,#rStatus,#workerCode,#fromList,#projectNames,#langSel,script,style,code,textarea';
+const I18N_SKIP = '#memBox,#filteredBox,#replyText,#replyWhere,#replyLog,#replyImgs,#fbWhere,#fbLog,#fbImgs,#fbInfoTxt,#board,#projectList,#groupList,#nList,#nLog,#mText,#mActs,#syncLog,#reportLog,#toast,#rImgGrid,#imgGrid,#ckList,#sourceBox,#rStatus,#workerCode,#fromList,#projectNames,#langSel,script,style,code,textarea';
 const staticNodes = [], staticAttrs = [];
 (function collectStatic(){
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

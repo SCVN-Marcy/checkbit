@@ -49,6 +49,43 @@ func registerQuickAddHotKey() {
     RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey), id, GetApplicationEventTarget(), 0, &hotKeyRef)
 }
 
+// MARK: dữ liệu trên ổ: ~/Library/Application Support/Checkbit/data.json + images/ (không giới hạn 5 MB như bộ nhớ trang)
+enum Store {
+    static var dir: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Checkbit", isDirectory: true)
+    }
+    static var dataFile: URL { dir.appendingPathComponent("data.json") }
+    static var imgDir: URL { dir.appendingPathComponent("images", isDirectory: true) }
+    // chỉ tên do trang tạo: chữ thường/số + đuôi ảnh, không có "/" hay ".."
+    static func imgURL(_ name: String) -> URL? {
+        guard name.range(of: "^[a-z0-9]{6,40}\\.(jpg|png|gif|webp)$", options: .regularExpression) != nil else { return nil }
+        return imgDir.appendingPathComponent(name)
+    }
+    static func mime(_ name: String) -> String {
+        switch (name as NSString).pathExtension {
+        case "png": return "image/png"
+        case "gif": return "image/gif"
+        case "webp": return "image/webp"
+        default: return "image/jpeg"
+        }
+    }
+    static func ensureDirs() { try? FileManager.default.createDirectory(at: imgDir, withIntermediateDirectories: true) }
+}
+
+// <img src="cbimg://img/<tên>"> → đọc ảnh trong thư mục images
+final class ImgScheme: NSObject, WKURLSchemeHandler {
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url, let f = Store.imgURL(url.lastPathComponent), let d = try? Data(contentsOf: f) else {
+            task.didFailWithError(NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist)); return
+        }
+        let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+            headerFields: ["Content-Type": Store.mime(f.lastPathComponent), "Content-Length": "\(d.count)",
+                           "Access-Control-Allow-Origin": "*", "Cache-Control": "max-age=31536000"])!
+        task.didReceive(resp); task.didReceive(d); task.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
                          WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
     var web: WKWebView!
@@ -86,25 +123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
 
         let cfg = WKWebViewConfiguration()
         cfg.userContentController.add(self, name: "bit")
-        // hand the Keychain tokens to the page before its script runs
-        let boot: [String: Any] = ["slack": Keychain.get("slack"), "notion": Keychain.get("notion")]
-        if let bd = try? JSONSerialization.data(withJSONObject: boot), let bs = String(data: bd, encoding: .utf8) {
-            cfg.userContentController.addUserScript(WKUserScript(source: "window.__kcBoot = \(bs);",
-                injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        }
-        // app / macOS version for "Góp ý cho Checkbit" (only sent if the person leaves the box ticked)
-        var arch = "arm64"
-        #if arch(x86_64)
-        arch = "x86_64"
-        #endif
-        let osv = ProcessInfo.processInfo.operatingSystemVersion
-        let info: [String: Any] = [
-            "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?",
-            "os": "macOS \(osv.majorVersion).\(osv.minorVersion).\(osv.patchVersion)", "arch": arch]
-        if let d = try? JSONSerialization.data(withJSONObject: info), let s = String(data: d, encoding: .utf8) {
-            cfg.userContentController.addUserScript(WKUserScript(source: "window.__appInfo = \(s);",
-                injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        }
+        cfg.setURLSchemeHandler(ImgScheme(), forURLScheme: "cbimg")
+        Store.ensureDirs()
+        installBootScripts(cfg.userContentController)
         focusOn = defaults.bool(forKey: "focusOn")
         cfg.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
         web = WKWebView(frame: NSRect(origin: .zero, size: bitSize), configuration: cfg)
@@ -558,6 +579,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
 
     func js(_ code: String) { web.evaluateJavaScript(code, completionHandler: nil) }
 
+    // Scripts chạy trước trang: token Keychain, thông tin app, dữ liệu trong data.json.
+    // Gọi lại trước mỗi lần tải lại trang để trang luôn nhận dữ liệu mới nhất.
+    func installBootScripts(_ uc: WKUserContentController) {
+        uc.removeAllUserScripts()
+        func add(_ src: String) { uc.addUserScript(WKUserScript(source: src, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
+        add("window.__kcBoot = \(jsonString(["slack": Keychain.get("slack"), "notion": Keychain.get("notion")]));")
+        // app / macOS version for "Góp ý cho Checkbit" (only sent if the person leaves the box ticked)
+        var arch = "arm64"
+        #if arch(x86_64)
+        arch = "x86_64"
+        #endif
+        let osv = ProcessInfo.processInfo.operatingSystemVersion
+        add("window.__appInfo = \(jsonString(["version": appVersion, "os": "macOS \(osv.majorVersion).\(osv.minorVersion).\(osv.patchVersion)", "arch": arch, "disk": true]));")
+        // data.json là JSON hợp lệ thì đưa nguyên văn cho trang (JSON cũng là JS hợp lệ)
+        if let d = try? Data(contentsOf: Store.dataFile), (try? JSONSerialization.jsonObject(with: d)) is [String: Any],
+           let s = String(data: d, encoding: .utf8) {
+            add("window.__dataBoot = \(s);")
+        }
+    }
+    func reloadPage() { installBootScripts(web.configuration.userContentController); web.reload() }
+
+    func saveData(_ text: String) {
+        Store.ensureDirs()
+        var ok = false
+        if !text.isEmpty, let d = text.data(using: .utf8) { ok = (try? d.write(to: Store.dataFile, options: .atomic)) != nil }
+        js("window.__dataSaved && window.__dataSaved(\(jsonString(["ok": ok])))")
+    }
+    func saveImage(_ name: String, _ b64: String) {
+        Store.ensureDirs()
+        guard let f = Store.imgURL(name), let d = Data(base64Encoded: b64), d.count < 30_000_000 else { return }
+        try? d.write(to: f, options: .atomic)
+    }
+    func readImage(_ name: String) {
+        var r: [String: Any] = ["name": name, "ok": false]
+        if let f = Store.imgURL(name), let d = try? Data(contentsOf: f) {
+            r = ["name": name, "ok": true, "type": Store.mime(name), "b64": d.base64EncodedString()]
+        }
+        js("window.__imgRead && window.__imgRead(\(jsonString(r)))")
+    }
+    func deleteImages(_ names: [String]) {
+        for n in names { if let f = Store.imgURL(n) { try? FileManager.default.removeItem(at: f) } }
+    }
+    // xoá ảnh không còn việc nào dùng, sau 15 ngày (bản sao lưu hằng ngày giữ 14 ngày vẫn mở được ảnh)
+    func keepImages(_ names: [String]) {
+        let keep = Set(names), fm = FileManager.default, cutoff = Date().addingTimeInterval(-15 * 86400)
+        let files = (try? fm.contentsOfDirectory(at: Store.imgDir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for f in files where !keep.contains(f.lastPathComponent) && Store.imgURL(f.lastPathComponent) != nil {
+            let m = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
+            if m < cutoff { try? fm.removeItem(at: f) }
+        }
+    }
+    func dataInfo() {
+        let fm = FileManager.default
+        let data = ((try? fm.attributesOfItem(atPath: Store.dataFile.path))?[.size] as? NSNumber)?.intValue ?? 0
+        var imgs = 0, n = 0
+        for f in (try? fm.contentsOfDirectory(at: Store.imgDir, includingPropertiesForKeys: [.fileSizeKey])) ?? [] {
+            imgs += (try? f.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0; n += 1
+        }
+        let home = fm.homeDirectoryForCurrentUser.path
+        js("window.__dataInfo && window.__dataInfo(\(jsonString(["data": data, "imgs": imgs, "n": n, "dir": Store.dir.path.replacingOccurrences(of: home, with: "~")])))")
+    }
+
     // Ảnh trong tin Slack (files.slack.com) cần token và không cho trang tải trực tiếp (CORS),
     // nên app tải hộ bằng token Slack trong Keychain. Chỉ gửi token tới máy chủ của Slack.
     func fetchSlackFile(id: String, url s: String) {
@@ -634,6 +717,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate,
             if let k = d["key"] as? String, ["slack", "notion"].contains(k) { Keychain.set(k, d["value"] as? String ?? "") }
         case "backup":
             writeBackup(name: d["name"] as? String ?? "checkbit-backup.json", text: d["data"] as? String ?? "")
+        case "dataSave":
+            saveData(d["data"] as? String ?? "")
+        case "imgSave":
+            saveImage(d["name"] as? String ?? "", d["b64"] as? String ?? "")
+        case "imgRead":
+            readImage(d["name"] as? String ?? "")
+        case "imgDel":
+            deleteImages(d["names"] as? [String] ?? [])
+        case "imgKeep":
+            keepImages(d["names"] as? [String] ?? [])
+        case "dataInfo":
+            dataInfo()
+        case "dataReveal":
+            NSWorkspace.shared.activateFileViewerSelecting([Store.dataFile])
+        case "reload":
+            reloadPage()
         case "quickDone":
             quickDone()
         case "focus":

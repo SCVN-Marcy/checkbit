@@ -1,5 +1,5 @@
 {
-  "version": "1.5",
-  "notes": "Tải ảnh/video Slack vào việc. Bit tự lọc tin trò chuyện, hỏi khi chưa chắc và học từ lựa chọn của bạn.",
-  "date": "2026-12-07"
+  "version": "1.6",
+  "notes": "Bit lưu dữ liệu và ảnh ra ổ máy, hết lỗi đầy bộ nhớ. Xem dung lượng ở Theme › Bộ nhớ.",
+  "date": "2026-12-08"
 }
