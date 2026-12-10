@@ -1,5 +1,5 @@
 {
-  "version": "1.6",
-  "notes": "Bit lưu dữ liệu và ảnh ra ổ máy, hết lỗi đầy bộ nhớ. Xem dung lượng ở Theme › Bộ nhớ.",
-  "date": "2026-12-08"
+  "version": "1.7",
+  "notes": "Sửa lỗi app chiếm dần hàng trăm MB ổ máy khi mở lâu.",
+  "date": "2026-12-10"
 }

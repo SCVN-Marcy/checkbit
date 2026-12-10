@@ -1286,7 +1286,7 @@ html.in-app:not(.bitmode) #toBitBtn{display:inline-flex}
 'use strict';
 const KEY = 'dailyTasksBoard.v1';
 // Phiên bản Checkbit + repo GitHub chứa bản mới nhất (build.sh và release.sh đọc 2 dòng này)
-const CHECKBIT_VERSION = '1.6';
+const CHECKBIT_VERSION = '1.7';
 const CHECKBIT_REPO = 'SCVN-Marcy/checkbit';
 // Đang chạy trong app Checkbit cho macOS (WKWebView có cầu nối "bit")?
 var IS_APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.bit);
@@ -3263,7 +3263,13 @@ function save(){
   if(DISK) imgsToDisk();
   state.savedAt = Date.now();
   const data = ()=>JSON.stringify(kcSaved ? stripTokens(state) : state);
-  if(DISK) diskSave(JSON.stringify(stripTokens(state)));    // file trên ổ không bao giờ chứa token
+  if(DISK){
+    diskSave(JSON.stringify(stripTokens(state)));          // file trên ổ không bao giờ chứa token
+    // Bản dự phòng trong bộ nhớ trang chỉ ghi mỗi giờ một lần: WebKit không dọn file nhật ký của nó khi app đang chạy,
+    // ghi mỗi lần lưu làm file đó phình hàng trăm MB (bản 1.6)
+    if(Date.now()-lsMirrorAt < 3600e3) return;
+    lsMirrorAt = Date.now();
+  }
   try { localStorage.setItem(KEY, data()); }
   catch(e){
     if(compactFiltered()){ try{ localStorage.setItem(KEY, data()); return; }catch(_){} }
@@ -3271,13 +3277,14 @@ function save(){
   }
 }
 /* --- App: lưu ra ổ (~/Library/Application Support/Checkbit) – data.json + mỗi ảnh một file --- */
-let diskData = '', diskTimer = 0;
+let diskData = '', diskTimer = 0, lsMirrorAt = 0;
 function diskSave(d){ diskData = d; clearTimeout(diskTimer); diskTimer = setTimeout(diskFlush, 250); }
 function diskFlush(){ clearTimeout(diskTimer); if(!diskData) return; appPost({cmd:'dataSave', data:diskData}); diskData = ''; }
 addEventListener('pagehide', diskFlush);
 let diskAck = null;
 window.__dataSaved = r=>{
   if(diskAck){ const f = diskAck; diskAck = null; f(r); }
+  if(!r.ok && !window.__importing){ lsMirrorAt = 0; try{ localStorage.setItem(KEY, JSON.stringify(kcSaved ? stripTokens(state) : state)); }catch(e){} }  // ổ lỗi → giữ bản mới trong app
   if(!r.ok && Date.now()-(window.__dataSaved.t||0) > 60000){ window.__dataSaved.t = Date.now(); toast(tr('Không ghi được dữ liệu ra ổ máy – Bit vẫn giữ bản trong app.')); }
 };
 const IMG_DATA = /^data:image\/(jpeg|png|gif|webp);base64,/;
